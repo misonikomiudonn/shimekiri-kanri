@@ -143,6 +143,9 @@ form .chips{margin-top:6px}
 .save-status.warn{color:var(--red)}
 .save-status.warn::before{background:var(--red)}
 .save-note{font-size:12px;color:var(--muted);margin:0}
+.sync-status{font-weight:700;font-size:14px;margin:0}
+.sync-status.err{color:var(--red)}
+.sync-status.ok{color:var(--green)}
 .backup-remind{font-size:13px;color:var(--amber);background:var(--amberbg);border-radius:10px;padding:8px 11px;margin:0}
 .view-toggle{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:#fff;gap:3px}
 .view-toggle button{border:none;min-height:32px;padding:5px 16px;font-weight:700;color:var(--muted)}
@@ -234,6 +237,20 @@ form .chips{margin-top:6px}
     </div>
     <p class="backup-remind" id="backup-remind" hidden>登録が増えてきました。ブラウザのデータを消すと入力も消えるので、たまに「バックアップをファイルに保存」をしておくと安心です。</p>
     <p class="save-note">入力は同じ端末・同じブラウザに自動保存されます（登録・編集・削除・完了のたびに保存）。端末を変えるときはバックアップファイルで移してください。ブラウザのデータ削除で消えるため、時々のバックアップがおすすめです。</p>
+  </section>
+
+
+  <section class="card" id="google-sync-card" aria-label="Googleカレンダー・タスクと同期">
+    <h2>Googleカレンダー・タスクと同期</h2>
+    <p class="hint">Googleにログインすると、未完了の締め切りが専用カレンダー「就活締切」と専用タスクリスト「就活締切」に自動で反映されます（追加・変更・削除・完了も同期）。触るのはこの専用カレンダーと専用タスクリストだけで、メインのカレンダーは見えません。データはあなたのGoogleアカウント内に保存され、開発者のサーバーには送られません。</p>
+    <p class="hint">現在はGoogleの審査前のため、ログイン時に「確認されていないアプリ」という警告画面が出ることがあります。内容を確認のうえ進んでください。</p>
+    <p class="sync-status" id="google-sync-status" role="status" aria-live="polite">未接続</p>
+    <div class="read-actions">
+      <button type="button" class="primary" id="btn-google-connect">Googleでログインして同期</button>
+      <button type="button" id="btn-google-sync-now" hidden>今すぐ同期</button>
+      <button type="button" id="btn-google-retry" hidden>再試行</button>
+      <button type="button" id="btn-google-disconnect" hidden>接続を解除</button>
+    </div>
   </section>
 
   <section class="card quick" aria-label="かんたん登録">
@@ -407,8 +424,13 @@ function load() {
     const parsed = JSON.parse(raw);
     const list = Array.isArray(parsed) ? parsed : parsed.items;
     if (!Array.isArray(list)) return [];
-    return list.map(sanitize).filter(Boolean);
+    return dedupeIds(list.map(sanitize).filter(Boolean));
   } catch (e) { return []; }
+}
+function dedupeIds(list) {
+  const seen = new Set();
+  list.forEach((i) => { if (seen.has(i.id)) i.id = uid(); seen.add(i.id); });
+  return list;
 }
 function save() {
   try {
@@ -419,6 +441,7 @@ function save() {
     saveFailed = true;
   }
   renderSaveStatus();
+  if (!saveFailed) queueGoogleSync();
   return !saveFailed;
 }
 function fmtTime(d) {
@@ -460,7 +483,7 @@ function sanitize(raw) {
   const dt = new Date(raw.datetime);
   if (!company || isNaN(dt.getTime())) return null;
   return {
-    id: uid(),
+    id: (typeof raw.id === "string" && raw.id) ? raw.id.slice(0, 80) : uid(),
     company: company,
     type: TYPES.includes(raw.type) ? raw.type : "その他",
     datetime: dt.toISOString(),
@@ -469,7 +492,8 @@ function sanitize(raw) {
     memo: String(raw.memo || "").slice(0, 1000),
     reflection: String(raw.reflection || "").slice(0, 1000),
     url: safeUrl(raw.url),
-    done: raw.done === true
+    done: raw.done === true,
+    sample: raw.sample === true
   };
 }
 function safeUrl(u) {
@@ -1237,8 +1261,366 @@ function sampleItems() {
     { company: "サンプル銀行", type: "面接", datetime: at(3, 14, 0), status: "進行中", priority: "中", memo: "オンライン面接。開始10分前に接続確認", reflection: "", url: "", done: false },
     { company: "サンプル出版", type: "説明会", datetime: at(6, 17, 0), status: "未着手", priority: "低", memo: "参加後に選考案内が来るか確認", reflection: "", url: "", done: false },
     { company: "サンプル食品", type: "ES", datetime: at(-2, 23, 59), status: "提出済み", priority: "中", memo: "", reflection: "設問ごとに文字数を先に決めると書きやすかった", url: "", done: true }
-  ].map(sanitize).filter(Boolean);
+  ].map((x) => sanitize(Object.assign({}, x, { sample: true }))).filter(Boolean);
 }
+
+/* ---- Googleカレンダー・タスク直接同期 ----
+   スコープは calendar.app.created（アプリが作った専用カレンダーのみ）と
+   tasks（専用タスクリスト）の2つだけ。トークンはメモリ保持のみ。 */
+const GOOGLE_CLIENT_ID = "804836971518-61hmmm2679a0dl84s8lagljots37malh.apps.googleusercontent.com";
+const GOOGLE_SCOPES = "https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/tasks";
+const GSYNC_MAP_KEY = "shimekiri-kanri-google-sync-map";
+const GSYNC_CAL_KEY = "shimekiri-kanri-google-calendar-id";
+const GSYNC_LIST_KEY = "shimekiri-kanri-google-tasklist-id";
+const GSYNC_NAME = "就活締切";
+let gToken = null;
+let gTokenExp = 0;
+let gTokenClient = null;
+let gTokenPending = null;
+let gSyncing = false;
+let gSyncQueued = false;
+let gSyncTimer = null;
+let gLastSyncAt = null;
+let gSyncError = "";
+let gNeedsLogin = false;
+let gMap = loadGoogleMap();
+
+function loadGoogleMap() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(GSYNC_MAP_KEY) || "{}");
+    return (raw && typeof raw === "object" && !Array.isArray(raw)) ? raw : {};
+  } catch (e) { return {}; }
+}
+function saveGoogleMap() {
+  try { localStorage.setItem(GSYNC_MAP_KEY, JSON.stringify(gMap)); } catch (e) {}
+}
+function trackGoogleSync(kind) {
+  try {
+    if (window.goatcounter && typeof window.goatcounter.count === "function") {
+      window.goatcounter.count({ path: "google-sync-" + kind, event: true });
+    }
+  } catch (e) {}
+}
+function syncTitle(item) { return "【" + item.type + "】" + item.company + " 締切"; }
+function syncHash(item) {
+  const src = JSON.stringify([item.company, item.type, item.datetime, item.status,
+    item.priority, item.memo, item.url, item.done]);
+  let h = 5381;
+  for (let i = 0; i < src.length; i++) h = ((h << 5) + h + src.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+function syncDetailLines(item) {
+  const lines = ["選考状況: " + item.status, "優先度: " + item.priority];
+  if (item.memo) lines.push("メモ: " + item.memo);
+  if (item.url) lines.push("マイページ: " + item.url);
+  lines.push("就活用締め切り管理アプリから同期");
+  return lines;
+}
+function buildEventBody(item) {
+  const start = new Date(item.datetime);
+  const end = new Date(start.getTime() + 30 * 60000);
+  let tz = "Asia/Tokyo";
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch (e) {}
+  return {
+    summary: syncTitle(item),
+    description: syncDetailLines(item).join("\n"),
+    start: { dateTime: start.toISOString(), timeZone: tz },
+    end: { dateTime: end.toISOString(), timeZone: tz },
+    reminders: { useDefault: false, overrides: [
+      { method: "popup", minutes: 1440 },
+      { method: "popup", minutes: 60 }
+    ] },
+    extendedProperties: { private: { shimekiriItemId: item.id } }
+  };
+}
+function buildTaskBody(item) {
+  const d = new Date(item.datetime);
+  const p = (n) => String(n).padStart(2, "0");
+  const due = d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T00:00:00.000Z";
+  const notes = ["締め切り: " + fmtDate(item.datetime)].concat(syncDetailLines(item)).join("\n");
+  const body = { title: syncTitle(item), notes: notes, due: due,
+    status: item.done ? "completed" : "needsAction" };
+  if (item.done) body.completed = new Date().toISOString();
+  return body;
+}
+function renderGoogleSync() {
+  const st = document.getElementById("google-sync-status");
+  if (!st) return;
+  const connected = !!gToken && !gNeedsLogin;
+  $("btn-google-connect").hidden = connected;
+  $("btn-google-connect").textContent = gNeedsLogin ? "Googleに再ログインして同期" : "Googleでログインして同期";
+  $("btn-google-sync-now").hidden = !connected;
+  $("btn-google-disconnect").hidden = !connected && !gNeedsLogin;
+  $("btn-google-retry").hidden = !(gSyncError && connected);
+  st.classList.toggle("err", !!gSyncError);
+  st.classList.toggle("ok", connected && !gSyncError && !gSyncing);
+  if (gSyncing) st.textContent = "Googleと同期中…";
+  else if (gSyncError) st.textContent = "同期エラー：" + gSyncError;
+  else if (gNeedsLogin) st.textContent = "ログインの有効期限が切れました。再ログインしてください。";
+  else if (connected) st.textContent = "接続中" + (gLastSyncAt ? "・最終同期 " + fmtTime(gLastSyncAt) : "");
+  else st.textContent = "未接続";
+}
+function loadGis() {
+  return new Promise((resolve, reject) => {
+    if (window.google && google.accounts && google.accounts.oauth2) return resolve();
+    const sc = document.createElement("script");
+    sc.src = "https://accounts.google.com/gsi/client";
+    sc.async = true;
+    sc.onload = () => resolve();
+    sc.onerror = () => reject(new Error("Googleログインの読み込みに失敗しました。通信環境を確認してください。"));
+    document.head.appendChild(sc);
+  });
+}
+async function requestGoogleToken(interactive) {
+  await loadGis();
+  if (!gTokenClient) {
+    gTokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: GOOGLE_SCOPES,
+      callback: (resp) => {
+        const pend = gTokenPending; gTokenPending = null;
+        if (!pend) return;
+        if (resp && resp.access_token) {
+          gToken = resp.access_token;
+          gTokenExp = Date.now() + (Number(resp.expires_in) || 3600) * 1000;
+          gNeedsLogin = false;
+          pend.resolve(gToken);
+        } else {
+          pend.reject(new Error("Googleログインが完了しませんでした。もう一度お試しください。"));
+        }
+      },
+      error_callback: (err) => {
+        const pend = gTokenPending; gTokenPending = null;
+        if (!pend) return;
+        const type = err && err.type;
+        pend.reject(new Error(type === "popup_failed_to_open" || type === "popup_closed"
+          ? "ログイン画面（ポップアップ）が開けませんでした。ポップアップブロックを解除して、もう一度お試しください。"
+          : "Googleログインでエラーが発生しました。もう一度お試しください。"));
+      }
+    });
+  }
+  return new Promise((resolve, reject) => {
+    gTokenPending = { resolve, reject };
+    try {
+      gTokenClient.requestAccessToken({ prompt: interactive ? "consent" : "" });
+    } catch (e) {
+      gTokenPending = null;
+      reject(new Error("ログイン画面を開けませんでした。ポップアップブロックを解除してください。"));
+    }
+  });
+}
+async function ensureGoogleToken() {
+  if (gToken && Date.now() < gTokenExp - 60000) return gToken;
+  try {
+    return await requestGoogleToken(false);
+  } catch (e) {
+    gNeedsLogin = true;
+    renderGoogleSync();
+    throw new Error("ログインの有効期限が切れました。「Googleに再ログインして同期」を押してください。");
+  }
+}
+async function googleApi(url, options, retried) {
+  const token = await ensureGoogleToken();
+  let res;
+  try {
+    res = await fetch(url, Object.assign({}, options || {}, {
+      headers: Object.assign({ Authorization: "Bearer " + token,
+        "Content-Type": "application/json" }, (options && options.headers) || {})
+    }));
+  } catch (e) {
+    throw new Error("Googleへの通信に失敗しました。通信環境を確認して再試行してください。");
+  }
+  if (res.status === 401 && !retried) {
+    gToken = null; gTokenExp = 0;
+    return googleApi(url, options, true);
+  }
+  if (!res.ok) {
+    let msg = "";
+    try { const j = await res.json(); msg = (j.error && j.error.message) || ""; } catch (e) {}
+    const err = new Error(res.status === 403
+      ? "Google側で権限が不足しています。再ログインして、カレンダーとタスクの許可にチェックが入っているか確認してください。"
+      : "Google APIエラー（" + res.status + "）" + (msg ? "：" + msg : ""));
+    err.status = res.status;
+    throw err;
+  }
+  if (res.status === 204) return null;
+  return res.json().catch(() => null);
+}
+const CAL_API = "https://www.googleapis.com/calendar/v3";
+const TASKS_API = "https://tasks.googleapis.com/tasks/v1";
+async function ensureGoogleTargets() {
+  let calId = null, listId = null;
+  try {
+    calId = localStorage.getItem(GSYNC_CAL_KEY);
+    listId = localStorage.getItem(GSYNC_LIST_KEY);
+  } catch (e) {}
+  if (calId) {
+    try { await googleApi(CAL_API + "/calendars/" + encodeURIComponent(calId)); }
+    catch (e) {
+      if (e.status !== 404 && e.status !== 403) throw e;
+      calId = null;
+      Object.keys(gMap).forEach((k) => { if (gMap[k]) gMap[k].eventId = null; });
+    }
+  }
+  if (!calId) {
+    let tz = "Asia/Tokyo";
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch (e) {}
+    const cal = await googleApi(CAL_API + "/calendars", {
+      method: "POST", body: JSON.stringify({ summary: GSYNC_NAME, timeZone: tz })
+    });
+    calId = cal.id;
+    try { localStorage.setItem(GSYNC_CAL_KEY, calId); } catch (e) {}
+  }
+  if (listId) {
+    try { await googleApi(TASKS_API + "/users/@me/lists/" + encodeURIComponent(listId)); }
+    catch (e) {
+      if (e.status !== 404 && e.status !== 403) throw e;
+      listId = null;
+      Object.keys(gMap).forEach((k) => { if (gMap[k]) gMap[k].taskId = null; });
+    }
+  }
+  if (!listId) {
+    const lists = await googleApi(TASKS_API + "/users/@me/lists?maxResults=100");
+    const found = ((lists && lists.items) || []).find((l) => l.title === GSYNC_NAME);
+    if (found) listId = found.id;
+    else {
+      const created = await googleApi(TASKS_API + "/users/@me/lists", {
+        method: "POST", body: JSON.stringify({ title: GSYNC_NAME })
+      });
+      listId = created.id;
+    }
+    try { localStorage.setItem(GSYNC_LIST_KEY, listId); } catch (e) {}
+  }
+  saveGoogleMap();
+  return { calId, listId };
+}
+async function upsertEvent(calId, item, entry) {
+  const body = JSON.stringify(buildEventBody(item));
+  if (entry.eventId) {
+    try {
+      await googleApi(CAL_API + "/calendars/" + encodeURIComponent(calId) +
+        "/events/" + encodeURIComponent(entry.eventId), { method: "PATCH", body });
+      return entry.eventId;
+    } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }
+  }
+  const ev = await googleApi(CAL_API + "/calendars/" + encodeURIComponent(calId) + "/events",
+    { method: "POST", body });
+  return ev.id;
+}
+async function upsertTask(listId, item, entry) {
+  const bodyObj = buildTaskBody(item);
+  if (entry.taskId && !item.done) bodyObj.completed = null;
+  const body = JSON.stringify(bodyObj);
+  if (entry.taskId) {
+    try {
+      await googleApi(TASKS_API + "/lists/" + encodeURIComponent(listId) +
+        "/tasks/" + encodeURIComponent(entry.taskId), { method: "PATCH", body });
+      return entry.taskId;
+    } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }
+  }
+  const t = await googleApi(TASKS_API + "/lists/" + encodeURIComponent(listId) + "/tasks",
+    { method: "POST", body });
+  return t.id;
+}
+async function deleteRemote(calId, listId, entry) {
+  if (entry.eventId) {
+    try {
+      await googleApi(CAL_API + "/calendars/" + encodeURIComponent(calId) +
+        "/events/" + encodeURIComponent(entry.eventId), { method: "DELETE" });
+    } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }
+  }
+  if (entry.taskId) {
+    try {
+      await googleApi(TASKS_API + "/lists/" + encodeURIComponent(listId) +
+        "/tasks/" + encodeURIComponent(entry.taskId), { method: "DELETE" });
+    } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }
+  }
+}
+async function runGoogleSync() {
+  if (!gToken || gNeedsLogin) return;
+  if (gSyncing) { gSyncQueued = true; return; }
+  gSyncing = true; gSyncError = "";
+  renderGoogleSync();
+  try {
+    const targets = await ensureGoogleTargets();
+    const hasSample = items.some((i) => i.sample);
+    for (const item of items) {
+      if (item.sample) continue;
+      const hash = syncHash(item);
+      const entry = gMap[item.id] || {};
+      if (entry.hash === hash && (item.done || (entry.eventId && entry.taskId))) continue;
+      if (item.done) {
+        if (entry.eventId) {
+          try {
+            await googleApi(CAL_API + "/calendars/" + encodeURIComponent(targets.calId) +
+              "/events/" + encodeURIComponent(entry.eventId), { method: "DELETE" });
+          } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }
+          entry.eventId = null;
+        }
+        if (entry.taskId) entry.taskId = await upsertTask(targets.listId, item, entry);
+        // 完了済みで未同期のものは新規作成しない
+      } else {
+        entry.eventId = await upsertEvent(targets.calId, item, entry);
+        entry.taskId = await upsertTask(targets.listId, item, entry);
+      }
+      entry.hash = hash;
+      gMap[item.id] = entry;
+      saveGoogleMap();
+    }
+    if (!hasSample) {
+      const ids = new Set(items.map((i) => i.id));
+      for (const id of Object.keys(gMap)) {
+        if (!ids.has(id)) {
+          await deleteRemote(targets.calId, targets.listId, gMap[id] || {});
+          delete gMap[id];
+          saveGoogleMap();
+        }
+      }
+    }
+    gLastSyncAt = new Date();
+    trackGoogleSync("done");
+  } catch (e) {
+    gSyncError = e.message || "同期に失敗しました。再試行してください。";
+  } finally {
+    gSyncing = false;
+    renderGoogleSync();
+    if (gSyncQueued) { gSyncQueued = false; queueGoogleSync(); }
+  }
+}
+function queueGoogleSync() {
+  if (!gToken || gNeedsLogin) return;
+  clearTimeout(gSyncTimer);
+  gSyncTimer = setTimeout(() => { runGoogleSync(); }, 800);
+}
+async function connectGoogle() {
+  gSyncError = "";
+  renderGoogleSync();
+  try {
+    await requestGoogleToken(true);
+    trackGoogleSync("connect");
+    await runGoogleSync();
+  } catch (e) {
+    gSyncError = e.message || "Googleログインに失敗しました。";
+    renderGoogleSync();
+  }
+}
+function disconnectGoogle() {
+  const token = gToken;
+  gToken = null; gTokenExp = 0; gNeedsLogin = false; gSyncError = "";
+  if (token && window.google && google.accounts && google.accounts.oauth2) {
+    try { google.accounts.oauth2.revoke(token, () => {}); } catch (e) {}
+  }
+  // 対応付け（マップ）と専用カレンダー/リストIDは保持し、再接続時の重複を防ぐ
+  renderGoogleSync();
+  toast("Googleとの接続を解除しました");
+}
+function wireGoogleSync() {
+  $("btn-google-connect").addEventListener("click", connectGoogle);
+  $("btn-google-sync-now").addEventListener("click", () => runGoogleSync());
+  $("btn-google-retry").addEventListener("click", () => runGoogleSync());
+  $("btn-google-disconnect").addEventListener("click", disconnectGoogle);
+}
+
 function init() {
   fillSelect($("f-type"), TYPES, true);
   fillSelect($("f-status"), STATUSES, true);
@@ -1873,7 +2255,7 @@ function init() {
       try { parsed = JSON.parse(text); } catch (e) { toast("読み込めませんでした（JSONファイルか確認してください）"); return; }
       const list = Array.isArray(parsed) ? parsed : parsed.items;
       if (!Array.isArray(list)) { toast("読み込めませんでした（形式が違います）"); return; }
-      const cleaned = list.map(sanitize).filter(Boolean);
+      const cleaned = dedupeIds(list.map(sanitize).filter(Boolean));
       if (!cleaned.length) { toast("読み込める締め切りがありませんでした"); return; }
       if (items.length && !confirm("バックアップから復元すると、現在のリストは置き換わります。よろしいですか？")) return;
       items = cleaned;
@@ -1907,6 +2289,8 @@ function init() {
     }
   });
 
+  wireGoogleSync();
+  renderGoogleSync();
   render();
   consumeReadHash();
   setInterval(renderCountdown, 1000);
