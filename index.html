@@ -322,7 +322,6 @@ function rankScore(item, now) {
 }
 function rankReasons(item, now) {
   const reasons = [relLabel(item, now)];
-  if (item.priority === "高") reasons.push("優先度高");
   if (item.status === "未着手") reasons.push("未着手");
   if (item.type === "承諾期限") reasons.push("承諾期限は要確認");
   return reasons;
