@@ -994,6 +994,10 @@ function extractCompany(text, dates, times, typeHits) {
 function correctOcrText(raw) {
   let text = normalizeText(raw)
     .replace(/；/g, ";").replace(/．/g, ".").replace(/，/g, ",");
+  /* 日本語の文字の間に入ったスペースを除去（「テス ト 商 事」→「テスト商事」） */
+  for (let i = 0; i < 3; i++) {
+    text = text.replace(/([぀-ヿ㐀-䶿一-鿿々])\s+(?=[぀-ヿ㐀-䶿一-鿿々])/g, "$1");
+  }
   /* 種別・締切キーワードの字間に入ったスペースを除去 */
   const keywords = ["エントリーシート", "エントリー", "適性検査", "適性テスト",
     "テストセンター", "ウェブテスト", "オープンカンパニー", "説明会", "玉手箱",
