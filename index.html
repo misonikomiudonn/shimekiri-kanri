@@ -121,6 +121,14 @@ form .chips{margin-top:6px}
 .read-status.err{color:var(--red);font-weight:600}
 .read-status.ok{color:var(--green);font-weight:600}
 .read-actions{display:flex;gap:8px;flex-wrap:wrap}
+.ocr-box{border:1.5px dashed #b9c8f5;border-radius:12px;padding:12px;background:#fff;display:grid;gap:8px}
+.ocr-box.dragging{border-color:var(--brand);background:var(--bluebg)}
+.ocr-box h4{margin:0;font-size:14px}
+.ocr-thumb{max-width:220px;max-height:160px;border:1px solid var(--line);border-radius:10px;object-fit:contain;background:#fff}
+.ocr-progress{display:grid;gap:5px}
+.ocr-bar{height:8px;border-radius:999px;background:#e8edf8;overflow:hidden}
+.ocr-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--brand),var(--brand2));border-radius:999px;transition:width .25s}
+.ocr-progress-text{font-size:13px;color:var(--muted);margin:0}
 .read-box details{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}
 .read-box details summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--brand)}
 .read-box ol{margin:8px 0;padding-left:22px;font-size:13px;color:var(--muted);display:grid;gap:4px}
@@ -252,6 +260,19 @@ form .chips{margin-top:6px}
       </div>
       <div class="read-actions">
         <button type="button" id="btn-clip">クリップボードから読み取る</button>
+      </div>
+      <div class="ocr-box" id="ocr-drop">
+        <h4>スクショ・画像から読み取る</h4>
+        <div class="read-actions">
+          <button type="button" id="btn-ocr">スクショ・画像を選ぶ</button>
+          <input type="file" id="ocr-file" accept="image/*" hidden>
+        </div>
+        <p class="read-note">マイページやメールのスクリーンショットを選ぶ（スマホでは写真・カメラから選べます）か、この枠に画像をドラッグ＆ドロップ、またはこのページで Ctrl+V（貼り付け）でも読み取れます。画像はこのブラウザの中だけで文字認識し、外部サーバーにはアップロードされません。初回だけ読み取り用データのダウンロードがあるため、少し時間がかかります。</p>
+        <img class="ocr-thumb" id="ocr-thumb" alt="読み取る画像のプレビュー" hidden>
+        <div class="ocr-progress" id="ocr-progress" hidden>
+          <div class="ocr-bar" aria-hidden="true"><i id="ocr-bar-fill"></i></div>
+          <p class="ocr-progress-text" id="ocr-progress-text" aria-live="polite"></p>
+        </div>
       </div>
       <p class="read-status" id="read-status" aria-live="polite"></p>
       <p class="read-note">リンク読み取りは、URLを外部の中継サービス経由で開いて本文だけを判定します（登録内容が送られることはありません）。ログイン後のマイページはリンクでは読めないことがあります。その場合は下のワンクリックボタンか、文章のコピペを使ってください。読み取り結果は必ず上のプレビューで確認してから登録されます。</p>
@@ -968,6 +989,100 @@ function extractCompany(text, dates, times, typeHits) {
 }
 
 
+/* ---- スクショ読み取り（画像OCR）の補助 ---- */
+/* OCR特有の誤読を、日付・時刻・種別キーワード周辺に限って補正する */
+function correctOcrText(raw) {
+  let text = normalizeText(raw)
+    .replace(/；/g, ";").replace(/．/g, ".").replace(/，/g, ",");
+  /* 種別・締切キーワードの字間に入ったスペースを除去 */
+  const keywords = ["エントリーシート", "エントリー", "適性検査", "適性テスト",
+    "テストセンター", "ウェブテスト", "オープンカンパニー", "説明会", "玉手箱",
+    "締め切り", "提出期限", "締切", "期限", "必着", "面接", "面談", "承諾", "内定",
+    "午前", "午後", "株式会社", "有限会社", "合同会社"];
+  for (const kw of keywords) {
+    const re = new RegExp(kw.split("").join("\\s*"), "g");
+    text = text.replace(re, kw);
+  }
+  text = text
+    .replace(/W\s*e\s*b\s*テ\s*ス\s*[ト卜]/gi, "Webテスト")
+    .replace(/テス卜/g, "テスト")
+    .replace(/(?<![A-Za-z0-9])E[5S](?![A-Za-z0-9])/g, "ES")
+    .replace(/(?<![A-Za-z0-9])(?:SP1|5PI)(?![A-Za-z0-9])/gi, "SPI")
+    /* 日付・時刻の単位の誤読（文脈が日付・時刻のときだけ） */
+    .replace(/(20\d{2})\s*午\s*(?=\d{1,2}\s*月)/g, "$1年")
+    .replace(/(\d{1,2})\s*目\s*(\d{1,2})\s*[日目曰]/g, "$1月$2日")
+    .replace(/(\d{1,2})\s*月\s*(\d{1,2})\s*[目曰]/g, "$1月$2日")
+    .replace(/(\d{1,2})\s*特\s*(\d{1,2})\s*[分今]/g, "$1時$2分")
+    .replace(/(\d{1,2})\s*時\s*(\d{1,2})\s*今/g, "$1時$2分")
+    /* 数字の 1 が l / I、0 が O に読まれた場合（日付・時刻の文脈だけ） */
+    .replace(/(?<![0-9A-Za-z])[lI](\d)\s*(月|日|時|:|\/)/g, "1$1$2")
+    .replace(/(?<![0-9A-Za-z])[lI]\s*(月|日|時)/g, "1$1")
+    .replace(/(\d{1,2}\s*[:;]\s*)([0-9Oo]{2})(?!\d)/g,
+      (m, p, mi) => p + mi.replace(/[Oo]/g, "0"))
+    .replace(/(?<![\d:])([0-9Oo]{1,2})(\s*[:;]\s*\d{2})(?!\d)/g,
+      (m, h, rest) => /[Oo]/.test(h) ? h.replace(/[Oo]/g, "0") + rest : m);
+  /* 数字の間や単位まわりに入ったスペースを除去 */
+  for (let i = 0; i < 3; i++) {
+    text = text
+      .replace(/(\d)\s+(\d)(?=\s*(?:年|月|日|時|分))/g, "$1$2")
+      .replace(/(年|月|日|時|分|:|;|\/)\s*(\d)\s+(\d)/g, "$1$2$3")
+      .replace(/(\d)\s+(\d)(?=\s*[:;\/])/g, "$1$2");
+  }
+  text = text
+    .replace(/(\d)\s*(年|月|日|時|分)\s*(?=\d)/g, "$1$2")
+    .replace(/(\d)\s*([:;\/])\s*(\d)/g, "$1$2$3")
+    /* 時刻の「:」が「;」や「.」に読まれた場合（時刻として妥当なときだけ） */
+    .replace(/(?<![\d:])(\d{1,2});(\d{2})(?!\d)/g,
+      (m, h, mi) => (+h <= 24 && +mi <= 59) ? h + ":" + mi : m)
+    .replace(/(?<![\d.])(\d{1,2})\.(\d{2})(?!\d)/g,
+      (m, h, mi) => (+h >= 13 && +h <= 24 && +mi <= 59) ? h + ":" + mi : m)
+    /* 日付の「/」が「|」に読まれた場合 */
+    .replace(/(?<![\d\/])(\d{1,2})\|(\d{1,2})(?![\d\/])/g,
+      (m, mo, d) => (+mo >= 1 && +mo <= 12 && +d >= 1 && +d <= 31) ? mo + "/" + d : m);
+  return text.trim();
+}
+function imageFileFromDataTransfer(dt) {
+  if (!dt) return null;
+  const files = dt.files ? Array.from(dt.files) : [];
+  for (const f of files) {
+    if (f && /^image\//.test(f.type || "")) return f;
+  }
+  const items = dt.items ? Array.from(dt.items) : [];
+  for (const it of items) {
+    if (it && it.kind === "file" && /^image\//.test(it.type || "")) {
+      const f = it.getAsFile ? it.getAsFile() : null;
+      if (f) return f;
+    }
+  }
+  return null;
+}
+function dataTransferHasFiles(dt) {
+  if (!dt) return false;
+  try {
+    if (dt.types && Array.from(dt.types).includes("Files")) return true;
+  } catch (e) {}
+  return !!(dt.files && dt.files.length);
+}
+function ocrPhaseLabel(status) {
+  const labels = {
+    "loading tesseract core": "読み取りエンジンを読み込み中",
+    "initializing tesseract": "読み取りエンジンを初期化中",
+    "loading language traineddata": "日本語データをダウンロード中（初回のみ時間がかかります）",
+    "initializing api": "読み取りの準備中",
+    "recognizing text": "文字を読み取り中"
+  };
+  return labels[status] || "読み取り中";
+}
+function scaledImageSize(width, height, maxDim) {
+  const max = maxDim || 2000;
+  const scale = Math.min(1, max / Math.max(width, height));
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+    scale: scale
+  };
+}
+
 /* ---- リンク・ワンクリック読み取り ---- */
 const READ_KEYWORD = /(締め切り|締切|期限|必着|エントリーシート|(?<![A-Za-z])ES(?![A-Za-z])|エントリー|面接|面談|説明会|セミナー|座談会|web\s*テスト|ウェブテスト|適性検査|適性テスト|テストセンター|承諾|内定|株式会社|有限会社|合同会社|\d{1,2}\s*月\s*\d{1,2}\s*日|\d{1,2}\/\d{1,2}|今日|明日|明後日)/i;
 function extractDeadlineText(title, text) {
@@ -1194,6 +1309,7 @@ function init() {
     save(); render();
     toast("登録しました：" + data.company + "／" + data.type + " " + fmtDate(data.datetime));
     $("quick-input").value = "";
+    $("quick-input").rows = 1;
     quickOverride = null;
     quickCompanyManual = "";
     quickSourceUrl = "";
@@ -1254,6 +1370,7 @@ function init() {
   function applyReadText(text, sourceUrl, kind, isExcerpt) {
     const excerpt = isExcerpt ? String(text || "") : extractDeadlineText("", text);
     $("quick-input").value = excerpt;
+    $("quick-input").rows = Math.min(6, Math.max(1, excerpt.split("\n").length));
     quickSourceUrl = safeUrl(sourceUrl);
     quickOverride = null;
     quickCompanyManual = "";
@@ -1383,6 +1500,199 @@ function init() {
       readStatus("クリップボードの読み取りが許可されませんでした。文章をコピーして上のかんたん登録に貼り付けてください。", "err");
       $("quick-input").focus();
     }
+  });
+
+  /* ---- スクショ・画像読み取り（OCRはブラウザ内処理、画像はアップロードしない） ---- */
+  let ocrBusy = false;
+  let ocrScriptPromise = null;
+  let ocrWorkerPromise = null;
+  let ocrThumbUrl = "";
+  function ocrProgress(show, label, ratio) {
+    const box = $("ocr-progress");
+    box.hidden = !show;
+    if (!show) return;
+    const pct = (typeof ratio === "number" && isFinite(ratio))
+      ? Math.max(0, Math.min(100, Math.round(ratio * 100))) : null;
+    $("ocr-bar-fill").style.width = (pct === null ? 30 : pct) + "%";
+    $("ocr-progress-text").textContent = (label || "読み取り中") +
+      (pct === null ? "…" : "… " + pct + "%");
+  }
+  function ocrLogger(m) {
+    if (m && m.status) ocrProgress(true, ocrPhaseLabel(m.status), m.progress);
+  }
+  function loadTesseract() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (ocrScriptPromise) return ocrScriptPromise;
+    ocrScriptPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      const timer = setTimeout(() => {
+        script.remove();
+        reject(new Error("読み取りエンジンのダウンロードがタイムアウトしました"));
+      }, 60000);
+      script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+      script.onload = () => {
+        clearTimeout(timer);
+        if (window.Tesseract) resolve(window.Tesseract);
+        else reject(new Error("読み取りエンジンを読み込めませんでした"));
+      };
+      script.onerror = () => {
+        clearTimeout(timer);
+        script.remove();
+        reject(new Error("読み取りエンジンをダウンロードできませんでした（通信環境を確認してください）"));
+      };
+      document.head.appendChild(script);
+    }).catch((err) => { ocrScriptPromise = null; throw err; });
+    return ocrScriptPromise;
+  }
+  function getOcrWorker() {
+    if (!ocrWorkerPromise) {
+      ocrWorkerPromise = loadTesseract().then(async (T) => {
+        if (typeof T.createWorker !== "function") return null;
+        return await T.createWorker("jpn+eng", 1, { logger: ocrLogger });
+      }).catch((err) => { ocrWorkerPromise = null; throw err; });
+    }
+    return ocrWorkerPromise;
+  }
+  async function imageFileToCanvas(file) {
+    let bitmap = null, img = null, url = "";
+    try {
+      if (window.createImageBitmap) {
+        try { bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+        catch (e) {
+          try { bitmap = await createImageBitmap(file); } catch (e2) { bitmap = null; }
+        }
+      }
+      let source, w, h;
+      if (bitmap) {
+        source = bitmap; w = bitmap.width; h = bitmap.height;
+      } else {
+        url = URL.createObjectURL(file);
+        img = new Image();
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = () => reject(new Error("この画像を開けませんでした（PNGやJPEGのスクリーンショットで試してください）"));
+          img.src = url;
+        });
+        source = img; w = img.naturalWidth; h = img.naturalHeight;
+      }
+      if (!w || !h) throw new Error("この画像を開けませんでした（PNGやJPEGのスクリーンショットで試してください）");
+      const size = scaledImageSize(w, h, 2000);
+      const canvas = document.createElement("canvas");
+      canvas.width = size.width;
+      canvas.height = size.height;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, size.width, size.height);
+      ctx.drawImage(source, 0, 0, size.width, size.height);
+      return canvas;
+    } finally {
+      if (bitmap && bitmap.close) bitmap.close();
+      if (url) URL.revokeObjectURL(url);
+    }
+  }
+  async function runOcr(file) {
+    if (ocrBusy) return;
+    if (!file || !/^image\//.test(file.type || "")) {
+      readStatus("画像ファイルを選んでください。スクリーンショット（PNG/JPEG）などが使えます。", "err");
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      readStatus("画像が大きすぎます（25MBまで）。スクリーンショットを撮り直して試してください。", "err");
+      return;
+    }
+    ocrBusy = true;
+    const btn = $("btn-ocr");
+    btn.disabled = true;
+    btn.textContent = "読み取り中…";
+    $("ocr-file").disabled = true;
+    if (ocrThumbUrl) URL.revokeObjectURL(ocrThumbUrl);
+    ocrThumbUrl = URL.createObjectURL(file);
+    const thumb = $("ocr-thumb");
+    thumb.src = ocrThumbUrl;
+    thumb.hidden = false;
+    ocrProgress(true, "画像を準備中", 0);
+    readStatus("スクショを読み取っています。初回は読み取り用データのダウンロードで時間がかかることがあります。画像はこのブラウザの中だけで処理されます。");
+    try {
+      const canvas = await imageFileToCanvas(file);
+      const worker = await getOcrWorker();
+      let text = "";
+      if (worker) {
+        const result = await worker.recognize(canvas);
+        text = (result && result.data && result.data.text) || "";
+      } else {
+        const T = await loadTesseract();
+        const result = await T.recognize(canvas, "jpn+eng", { logger: ocrLogger });
+        text = (result && result.data && result.data.text) || "";
+      }
+      const corrected = correctOcrText(text);
+      if (!corrected) throw new Error("画像から文字を読み取れませんでした");
+      ocrProgress(true, "読み取り完了", 1);
+      const st = applyReadText(corrected.slice(0, 6000), "", "screenshot", true);
+      const found = [];
+      if (st.company) found.push("企業名「" + st.company + "」");
+      if (st.type !== "その他") found.push("種別「" + st.type + "」");
+      if (st.datetime) found.push("日時「" + fmtDate(st.datetime.toISOString()) + "」");
+      readStatus(found.length
+        ? "スクショを読み取りました：" + found.join("・") +
+          "。上のプレビューを確認してください。読み取った文字はかんたん登録欄で直すこともできます。"
+        : "スクショの文字は読み取れましたが、企業名や日時を判定できませんでした。" +
+          "かんたん登録欄の文字を直すか、プレビューで補って登録してください。",
+        found.length ? "ok" : "err");
+      toast("スクショを読み取りました。内容を確認して登録してください");
+    } catch (e) {
+      ocrProgress(false);
+      const reason = (e && e.message) ? "（" + e.message + "）" : "";
+      readStatus("スクショを読み取れませんでした" + reason +
+        "。文字がはっきり写った画像で試すか、文章をコピーして上のかんたん登録に貼ってください。", "err");
+    } finally {
+      ocrBusy = false;
+      btn.disabled = false;
+      btn.textContent = "スクショ・画像を選ぶ";
+      $("ocr-file").disabled = false;
+      setTimeout(() => { if (!ocrBusy) ocrProgress(false); }, 1600);
+    }
+  }
+  $("btn-ocr").addEventListener("click", () => $("ocr-file").click());
+  $("ocr-file").addEventListener("change", (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    ev.target.value = "";
+    if (file) runOcr(file);
+  });
+  const ocrDrop = $("ocr-drop");
+  ["dragenter", "dragover"].forEach((name) => {
+    ocrDrop.addEventListener(name, (ev) => {
+      if (!dataTransferHasFiles(ev.dataTransfer)) return;
+      ev.preventDefault();
+      ocrDrop.classList.add("dragging");
+    });
+  });
+  ocrDrop.addEventListener("dragleave", (ev) => {
+    if (!ocrDrop.contains(ev.relatedTarget)) ocrDrop.classList.remove("dragging");
+  });
+  ocrDrop.addEventListener("drop", (ev) => {
+    if (!dataTransferHasFiles(ev.dataTransfer)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    ocrDrop.classList.remove("dragging");
+    const file = imageFileFromDataTransfer(ev.dataTransfer);
+    if (file) runOcr(file);
+    else readStatus("画像ファイルをドロップしてください。スクリーンショット（PNG/JPEG）などが使えます。", "err");
+  });
+  document.addEventListener("dragover", (ev) => {
+    if (dataTransferHasFiles(ev.dataTransfer)) ev.preventDefault();
+  });
+  document.addEventListener("drop", (ev) => {
+    if (!dataTransferHasFiles(ev.dataTransfer)) return;
+    ev.preventDefault();
+    ocrDrop.classList.remove("dragging");
+    const file = imageFileFromDataTransfer(ev.dataTransfer);
+    if (file) runOcr(file);
+  });
+  document.addEventListener("paste", (ev) => {
+    const file = imageFileFromDataTransfer(ev.clipboardData);
+    if (!file) return; /* テキストの貼り付けは通常どおり */
+    ev.preventDefault();
+    runOcr(file);
   });
 
   /* ブックマークレット設置 */
