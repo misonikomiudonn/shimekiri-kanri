@@ -533,7 +533,12 @@ function init() {
     if (!item) return;
     if (btn.dataset.act === "edit") openForm(item);
     if (btn.dataset.act === "delete") {
-      if (!confirm("「" + item.company + "」の締め切りを削除しますか？")) return;
+      if (btn.dataset.confirming !== "1") {
+        btn.dataset.confirming = "1";
+        btn.textContent = "本当に削除？";
+        setTimeout(() => { btn.dataset.confirming = ""; btn.textContent = "削除"; }, 4000);
+        return;
+      }
       items = items.filter((i) => i.id !== item.id);
       save(); render(); toast("削除しました");
     }
