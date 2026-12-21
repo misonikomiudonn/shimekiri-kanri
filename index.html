@@ -91,6 +91,26 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:26px;displ
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#17203a;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:92vw;text-align:center}
 #toast.show{opacity:1;transform:translateX(-50%)}
 [hidden]{display:none!important}
+.quick{border:2px solid var(--brand);background:linear-gradient(180deg,#f5f8ff,#fff)}
+.quick h2{margin-bottom:4px}
+.quick .hint{font-size:13px;color:var(--muted);margin:0 0 10px}
+.quick-row{display:flex;gap:8px;align-items:stretch}
+.quick-row textarea{flex:1;resize:vertical;min-height:44px;font-size:16px}
+.quick-row button.primary{flex:0 0 auto}
+button:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;align-items:center}
+.chips .cap{font-size:12px;color:var(--muted);font-weight:700}
+button.chip-btn{padding:4px 12px;min-height:30px;font-size:13px;border-radius:999px;background:var(--bluebg);color:var(--brand);border-color:#c9d8fb;font-weight:600}
+button.chip-btn.active{background:var(--brand);color:#fff}
+.preview{margin-top:11px;font-size:14px;background:#fff;border:1px dashed #c3cde3;border-radius:12px;padding:10px 12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.preview .pv{font-weight:700}
+.preview .missing{color:var(--amber);font-weight:700}
+.preview input{width:auto;flex:1 1 160px;padding:6px 9px;font-size:14px}
+form .req-note{font-size:13px;color:var(--muted);margin:0 0 12px}
+form details{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+form details summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--brand)}
+form details .grid{margin-top:12px}
+form .chips{margin-top:6px}
 @media(max-width:640px){
   .stats{grid-template-columns:repeat(3,1fr)}
   form .grid{grid-template-columns:1fr}
@@ -118,7 +138,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:26px;displ
   <section class="hero" id="hero" aria-live="off">
     <div class="label" id="hero-label">一番近い締め切り</div>
     <div class="target" id="hero-target">まだ登録がありません</div>
-    <div class="when" id="hero-when">下の「＋ 締め切りを追加」から登録してみてください。</div>
+    <div class="when" id="hero-when">下の「かんたん登録」に1行打つだけで登録できます。</div>
     <div class="count" aria-label="残り時間">
       <div class="unit"><div class="num" id="cd-d">--</div><div class="cap">日</div></div>
       <div class="unit"><div class="num" id="cd-h">--</div><div class="cap">時間</div></div>
@@ -128,6 +148,23 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:26px;displ
   </section>
 
   <p class="note">入力はこの端末・このブラウザに自動保存されます。別の端末へ移すときはファイル保存/読み込みを使ってください。</p>
+
+  <section class="card quick" aria-label="かんたん登録">
+    <h2>かんたん登録</h2>
+    <p class="hint">1行打つ・貼るだけでOK。例：「テスト商事 ES 明日23:59」「○○株式会社 Webテスト 12/25」企業のメールをそのまま貼っても、締め切り日時を拾います。</p>
+    <div class="quick-row">
+      <textarea id="quick-input" rows="1" placeholder="企業名 種別 日時（例：テスト商事 ES 明日23:59）" aria-label="かんたん登録の入力"></textarea>
+      <button type="button" class="primary" id="btn-quick" disabled>登録</button>
+    </div>
+    <div class="chips" id="quick-chips" aria-label="日時をワンタップで入れる">
+      <span class="cap">日時：</span>
+      <button type="button" class="chip-btn" data-days="0">今日23:59</button>
+      <button type="button" class="chip-btn" data-days="1">明日23:59</button>
+      <button type="button" class="chip-btn" data-days="3">3日後23:59</button>
+      <button type="button" class="chip-btn" data-days="7">1週間後23:59</button>
+    </div>
+    <div class="preview" id="quick-preview" hidden></div>
+  </section>
 
   <section class="stats" id="stats" aria-label="集計"></section>
 
@@ -155,16 +192,29 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:26px;displ
   <section class="card" id="form-card" hidden>
     <h2 id="form-title">締め切りを追加</h2>
     <form id="item-form">
+      <p class="req-note">必須は<strong>企業名</strong>と<strong>締め切り日時</strong>だけです。他はあとから編集できます。</p>
       <div class="grid">
         <label>企業名（必須）<input id="in-company" required maxlength="100" placeholder="例：テスト商事"></label>
+        <label>締め切り日時（必須）<input id="in-datetime" type="datetime-local" required>
+          <span class="chips" id="form-chips">
+            <button type="button" class="chip-btn" data-days="0">今日23:59</button>
+            <button type="button" class="chip-btn" data-days="1">明日23:59</button>
+            <button type="button" class="chip-btn" data-days="3">3日後23:59</button>
+            <button type="button" class="chip-btn" data-days="7">1週間後23:59</button>
+          </span>
+        </label>
         <label>締め切り種別<select id="in-type"></select></label>
-        <label>締め切り日時（必須）<input id="in-datetime" type="datetime-local" required></label>
         <label>選考状況<select id="in-status"></select></label>
         <label>優先度<select id="in-priority"></select></label>
-        <label>マイページURL<input id="in-url" type="url" inputmode="url" placeholder="https://…"></label>
-        <label class="full">メモ<textarea id="in-memo" rows="2" maxlength="1000" placeholder="提出物・持ち物・注意点など"></textarea></label>
-        <label class="full">振り返りメモ<textarea id="in-reflection" rows="2" maxlength="1000" placeholder="面接の感触・次に活かすことなど"></textarea></label>
       </div>
+      <details id="form-details">
+        <summary>詳細（任意）：マイページURL・メモ・振り返り</summary>
+        <div class="grid">
+          <label class="full">マイページURL<input id="in-url" type="url" inputmode="url" placeholder="https://…"></label>
+          <label class="full">メモ<textarea id="in-memo" rows="2" maxlength="1000" placeholder="提出物・持ち物・注意点など"></textarea></label>
+          <label class="full">振り返りメモ<textarea id="in-reflection" rows="2" maxlength="1000" placeholder="面接の感触・次に活かすことなど"></textarea></label>
+        </div>
+      </details>
       <div class="actions">
         <button type="submit" class="primary" id="btn-save">保存する</button>
         <button type="button" id="btn-cancel">キャンセル</button>
@@ -286,7 +336,7 @@ function renderCountdown() {
     $("hero-target").textContent = items.length ? "未完了の締め切りはありません" : "まだ登録がありません";
     $("hero-when").textContent = items.length
       ? "おつかれさまです。新しい締め切りが決まったら追加してください。"
-      : "下の「＋ 締め切りを追加」から登録してみてください。";
+      : "下の「かんたん登録」に1行打つだけで登録できます。";
     ["cd-d", "cd-h", "cd-m", "cd-s"].forEach((id) => { $(id).textContent = "--"; });
     return;
   }
@@ -405,7 +455,7 @@ function renderGroups(now) {
   const order = ["期限切れ", "今日", "今週（7日以内）", "それ以降", "完了"];
   const list = filtered();
   if (!items.length) {
-    $("groups").innerHTML = '<section class="card"><div class="empty">まだ何も登録されていません。<br>「＋ 締め切りを追加」か「サンプルで試す」から始めてみてください。</div></section>';
+    $("groups").innerHTML = '<section class="card"><div class="empty">まだ何も登録されていません。<br>上の「かんたん登録」に1行打つか、「サンプルで試す」から始めてみてください。</div></section>';
     return;
   }
   if (!list.length) {
@@ -453,6 +503,7 @@ function openForm(item) {
   $("in-url").value = item ? item.url : "";
   $("in-memo").value = item ? item.memo : "";
   $("in-reflection").value = item ? item.reflection : "";
+  $("form-details").open = !!item;
   $("form-card").hidden = false;
   $("form-card").scrollIntoView({ behavior: "smooth", block: "start" });
   $("in-company").focus();
@@ -464,6 +515,169 @@ function trackAdd() {
       window.goatcounter.count({ path: "shimekiri-add-company", event: true });
     }
   } catch (e) {}
+}
+
+/* ---- かんたん登録：1行テキストから企業名・種別・日時を判定 ---- */
+const TYPE_PATTERNS = [
+  ["承諾期限", /(内定承諾|承諾期限|承諾書|承諾)/g],
+  ["Webテスト", /(web\s*テスト|ウェブテスト|適性検査|適性テスト|テストセンター|spi|玉手箱)/gi],
+  ["ES", /(エントリーシート|(?<![A-Za-z])ES(?![A-Za-z]))/gi],
+  ["面接", /(面接|面談)/g],
+  ["説明会", /(説明会|セミナー|座談会|オープンカンパニー)/g]
+];
+function normalizeText(s) {
+  return String(s || "")
+    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/[Ａ-Ｚａ-ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/／/g, "/").replace(/：/g, ":").replace(/　/g, " ");
+}
+function findSpans(text, regex, make) {
+  const out = [];
+  let m;
+  regex.lastIndex = 0;
+  while ((m = regex.exec(text)) !== null) {
+    const v = make(m);
+    if (v) out.push(Object.assign({ start: m.index, end: m.index + m[0].length }, v));
+    if (m[0].length === 0) regex.lastIndex++;
+  }
+  return out;
+}
+function dedupeSpans(spans) {
+  const sorted = spans.slice().sort((a, b) => a.start - b.start || (b.end - b.start) - (a.end - a.start));
+  const kept = [];
+  for (const s of sorted) {
+    if (kept.some((k) => s.start < k.end && k.start < s.end)) continue;
+    kept.push(s);
+  }
+  return kept.sort((a, b) => a.start - b.start);
+}
+function spanDistance(a, b) {
+  if (a.end <= b.start) return b.start - a.end;
+  if (b.end <= a.start) return a.start - b.end;
+  return 0;
+}
+function validYmd(y, mo, d) {
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(y, mo - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d;
+}
+function parseQuick(rawText, now) {
+  now = now || new Date();
+  const text = normalizeText(rawText);
+  const result = { company: "", type: "その他", datetime: null };
+  if (!text.trim()) return result;
+
+  /* 日付候補 */
+  let dates = [];
+  dates = dates.concat(findSpans(text, /(20\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/g,
+    (m) => validYmd(+m[1], +m[2], +m[3]) ? { y: +m[1], mo: +m[2], d: +m[3], yearSpec: true } : null));
+  dates = dates.concat(findSpans(text, /(20\d{2})[\/\-](\d{1,2})[\/\-](\d{1,2})/g,
+    (m) => validYmd(+m[1], +m[2], +m[3]) ? { y: +m[1], mo: +m[2], d: +m[3], yearSpec: true } : null));
+  dates = dates.concat(findSpans(text, /(\d{1,2})\s*月\s*(\d{1,2})\s*日/g,
+    (m) => validYmd(now.getFullYear(), +m[1], +m[2]) ? { y: now.getFullYear(), mo: +m[1], d: +m[2], yearSpec: false } : null));
+  dates = dates.concat(findSpans(text, /(?<![\d\/])(\d{1,2})\/(\d{1,2})(?![\d\/])/g,
+    (m) => validYmd(now.getFullYear(), +m[1], +m[2]) ? { y: now.getFullYear(), mo: +m[1], d: +m[2], yearSpec: false } : null));
+  const relOffset = { "今日": 0, "本日": 0, "明日": 1, "あした": 1, "明後日": 2, "あさって": 2 };
+  dates = dates.concat(findSpans(text, /(今日|本日|明日|あした|明後日|あさって)/g, (m) => {
+    const d = new Date(now); d.setDate(d.getDate() + relOffset[m[1]]);
+    return { y: d.getFullYear(), mo: d.getMonth() + 1, d: d.getDate(), yearSpec: true, relative: true };
+  }));
+  dates = dedupeSpans(dates);
+
+  /* 締切キーワードに近い日付を優先 */
+  const keywords = findSpans(text, /(締め切り|締切|提出期限|期限|必着|まで)/g, () => ({}));
+  let date = null;
+  if (dates.length) {
+    date = dates.slice().sort((a, b) => {
+      const score = (c) => keywords.length
+        ? Math.min.apply(null, keywords.map((k) => spanDistance(c, k)))
+        : c.start;
+      return score(a) - score(b) || a.start - b.start;
+    })[0];
+  }
+
+  /* 時刻候補（選んだ日付に近いものを優先） */
+  let times = [];
+  times = times.concat(findSpans(text, /(午前|午後)\s*(\d{1,2})\s*時(?:\s*(\d{1,2})\s*分)?/g, (m) => {
+    let h = +m[2]; const mi = m[3] ? +m[3] : 0;
+    if (h > 12 || mi > 59) return null;
+    if (m[1] === "午後" && h !== 12) h += 12;
+    if (m[1] === "午前" && h === 12) h = 0;
+    return { h: h, mi: mi };
+  }));
+  times = times.concat(findSpans(text, /(\d{1,2})\s*時\s*(\d{1,2})\s*分/g,
+    (m) => (+m[1] <= 24 && +m[2] <= 59 && !(+m[1] === 24 && +m[2] > 0)) ? { h: +m[1], mi: +m[2] } : null));
+  times = times.concat(findSpans(text, /(\d{1,2})\s*時(?!間)/g,
+    (m) => (+m[1] <= 24) ? { h: +m[1], mi: 0 } : null));
+  times = times.concat(findSpans(text, /(?<!\d)(\d{1,2}):(\d{2})(?!\d)/g,
+    (m) => (+m[1] <= 24 && +m[2] <= 59 && !(+m[1] === 24 && +m[2] > 0)) ? { h: +m[1], mi: +m[2] } : null));
+  times = dedupeSpans(times);
+  let time = null;
+  if (times.length) {
+    time = date
+      ? times.slice().sort((a, b) => spanDistance(a, date) - spanDistance(b, date) || a.start - b.start)[0]
+      : times[0];
+  }
+
+  if (date) {
+    let y = date.y;
+    if (!date.yearSpec) {
+      const cand = new Date(y, date.mo - 1, date.d);
+      if (cand < startOfDay(now)) y += 1;
+    }
+    const h = time ? time.h : 23;
+    const mi = time ? time.mi : 59;
+    result.datetime = new Date(y, date.mo - 1, date.d, h, mi, 0, 0);
+    if (h === 24) result.datetime.setHours(24, 0, 0, 0);
+  }
+
+  /* 種別（選んだ日付に近いキーワードを優先） */
+  const typeHits = [];
+  for (const pair of TYPE_PATTERNS) {
+    for (const s of findSpans(text, pair[1], () => ({ type: pair[0] }))) typeHits.push(s);
+  }
+  if (typeHits.length) {
+    result.type = typeHits.slice().sort((a, b) => {
+      const score = (c) => date ? spanDistance(c, date) : c.start;
+      return score(a) - score(b) || a.start - b.start;
+    })[0].type;
+  }
+
+  result.company = extractCompany(text, dates, times, typeHits);
+  return result;
+}
+function extractCompany(text, dates, times, typeHits) {
+  /* 株式会社などの形があればそれを優先 */
+  const suffix = text.match(/([^\s、。・「」【】（）()]{1,30}?)(株式会社|有限会社|合同会社|ホールディングス)/);
+  if (suffix && suffix[1].replace(/(この度は|弊社|当社|貴社|御社)/g, "").trim()) {
+    let name = suffix[1].split(/[はがをにへと、]/).pop()
+      .replace(/^(この度は|弊社|当社|貴社|御社)/, "").trim();
+    if (name) return (name + suffix[2]).slice(0, 100);
+  }
+  const prefix = text.match(/(株式会社|有限会社|合同会社)([^\s、。・「」【】（）()]{1,30})/);
+  if (prefix) {
+    let name = prefix[2].split("の")[0]
+      .replace(/(採用担当|人事部|採用部|新卒採用|採用課|人事課).*$/, "").trim();
+    if (name) return (prefix[1] + name).slice(0, 100);
+  }
+  const isMailLike = text.length > 60 || text.includes("\n");
+  if (isMailLike) {
+    const bracket = text.match(/【([^】]{2,30})】/);
+    if (bracket && !/(締切|期限|案内|お知らせ|重要)/.test(bracket[1])) return bracket[1].trim().slice(0, 100);
+    return "";
+  }
+  /* 短い1行：日時・種別を取り除いた残り */
+  const chars = text.split("");
+  const blank = (s) => { for (let i = s.start; i < s.end && i < chars.length; i++) chars[i] = " "; };
+  dates.forEach(blank); times.forEach(blank); typeHits.forEach(blank);
+  const filler = /^(締め切り|締切|期限|提出期限|まで|提出|受検|受験|予約|開始|終了|日時|日程|案内|お知らせ|について|です|ます|ください|お願い|当日|必着|エントリー|選考|本選考|インターン|は|が|を|に|へ|の|と|から|より|様|御中)$/;
+  const tokens = chars.join("")
+    .replace(/[、。・「」【】（）()|｜:：\-~〜]/g, " ")
+    .split(/\s+/)
+    .map((t) => t.replace(/(様|御中)$/, "").replace(/(は|が|を|に|へ|の|と)$/, ""))
+    .filter((t) => t && !filler.test(t) && !/^[月火水木金土日]$/.test(t));
+  if (!tokens.length) return "";
+  return tokens.slice(0, 2).join("").slice(0, 100);
 }
 
 function sampleItems() {
@@ -493,6 +707,102 @@ function init() {
   });
   $("btn-add").addEventListener("click", () => openForm(null));
   $("btn-cancel").addEventListener("click", closeForm);
+
+  /* ワンタップ日時チップ（既存フォーム） */
+  $("form-chips").addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-days]");
+    if (!btn) return;
+    const d = new Date(); d.setDate(d.getDate() + Number(btn.dataset.days));
+    d.setHours(23, 59, 0, 0);
+    $("in-datetime").value = toLocalInput(d.toISOString());
+  });
+
+  /* かんたん登録 */
+  let quickOverride = null;
+  let quickCompanyManual = "";
+  function quickState() {
+    const parsed = parseQuick($("quick-input").value, new Date());
+    return {
+      company: parsed.company || quickCompanyManual.trim(),
+      type: parsed.type,
+      datetime: quickOverride || parsed.datetime,
+      parsedCompany: parsed.company
+    };
+  }
+  function updateQuick() {
+    const st = quickState();
+    const hasInput = $("quick-input").value.trim() !== "" || !!quickOverride;
+    const preview = $("quick-preview");
+    preview.hidden = !hasInput;
+    if (hasInput) {
+      preview.innerHTML =
+        (st.parsedCompany
+          ? '<span>企業名：<span class="pv">' + esc(st.parsedCompany) + "</span></span>"
+          : '<span class="missing">企業名を入れてください</span>' +
+            '<input id="quick-company" maxlength="100" placeholder="企業名" value="' + esc(quickCompanyManual) + '" aria-label="企業名">') +
+        "<span>種別：<span class=\"pv\">" + esc(st.type) + "</span></span>" +
+        (st.datetime
+          ? '<span>日時：<span class="pv">' + esc(fmtDate(st.datetime.toISOString())) + "</span></span>"
+          : '<span class="missing">日時が分かりません（上のチップか「明日23:59」のように入れてください）</span>');
+    }
+    $("btn-quick").disabled = !(st.company && st.datetime);
+  }
+  function registerQuick() {
+    const st = quickState();
+    if (!st.company || !st.datetime) return;
+    const data = sanitize({
+      company: st.company, type: st.type,
+      datetime: st.datetime.toISOString(),
+      status: "未着手", priority: "中", memo: "", reflection: "", url: "", done: false
+    });
+    if (!data) return;
+    items.push(data);
+    trackAdd();
+    save(); render();
+    toast("登録しました：" + data.company + "／" + data.type + " " + fmtDate(data.datetime));
+    $("quick-input").value = "";
+    quickOverride = null;
+    quickCompanyManual = "";
+    document.querySelectorAll("#quick-chips .chip-btn").forEach((b) => b.classList.remove("active"));
+    updateQuick();
+    $("quick-input").focus();
+  }
+  $("quick-input").addEventListener("input", () => {
+    quickOverride = null;
+    document.querySelectorAll("#quick-chips .chip-btn").forEach((b) => b.classList.remove("active"));
+    updateQuick();
+  });
+  $("quick-input").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) {
+      ev.preventDefault();
+      registerQuick();
+    }
+  });
+  $("quick-preview").addEventListener("input", (ev) => {
+    if (ev.target.id === "quick-company") {
+      quickCompanyManual = ev.target.value;
+      const st = quickState();
+      $("btn-quick").disabled = !(st.company && st.datetime);
+    }
+  });
+  $("quick-preview").addEventListener("keydown", (ev) => {
+    if (ev.target.id === "quick-company" && ev.key === "Enter" && !ev.isComposing) {
+      ev.preventDefault();
+      registerQuick();
+    }
+  });
+  $("quick-chips").addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-days]");
+    if (!btn) return;
+    const d = new Date(); d.setDate(d.getDate() + Number(btn.dataset.days));
+    d.setHours(23, 59, 0, 0);
+    quickOverride = d;
+    document.querySelectorAll("#quick-chips .chip-btn").forEach((b) =>
+      b.classList.toggle("active", b === btn));
+    updateQuick();
+    if (!$("quick-input").value.trim()) $("quick-input").focus();
+  });
+  $("btn-quick").addEventListener("click", registerQuick);
 
   $("item-form").addEventListener("submit", (ev) => {
     ev.preventDefault();
