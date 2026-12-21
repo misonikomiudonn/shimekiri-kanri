@@ -111,6 +111,23 @@ form details{margin-top:14px;border:1px solid var(--line);border-radius:12px;pad
 form details summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--brand)}
 form details .grid{margin-top:12px}
 form .chips{margin-top:6px}
+.read-box{margin-top:14px;border-top:1px dashed #c3cde3;padding-top:12px;display:grid;gap:9px}
+.read-box h3{margin:0;font-size:15px}
+.read-row{display:flex;gap:8px;align-items:stretch}
+.read-row input{flex:1;font-size:16px}
+.read-row button{flex:0 0 auto}
+.read-note{font-size:12px;color:var(--muted);margin:0}
+.read-status{font-size:13px;margin:0;min-height:1em}
+.read-status.err{color:var(--red);font-weight:600}
+.read-status.ok{color:var(--green);font-weight:600}
+.read-actions{display:flex;gap:8px;flex-wrap:wrap}
+.read-box details{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}
+.read-box details summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--brand)}
+.read-box ol{margin:8px 0;padding-left:22px;font-size:13px;color:var(--muted);display:grid;gap:4px}
+.bookmarklet-btn{display:inline-flex;align-items:center;gap:6px;margin:6px 0;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;font-weight:700;border-radius:999px;padding:9px 16px;text-decoration:none;cursor:grab}
+.bookmarklet-btn:active{cursor:grabbing}
+.code-box{font-size:11px;font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+.preview .src{font-size:12px;color:var(--muted)}
 @media(max-width:640px){
   .stats{grid-template-columns:repeat(3,1fr)}
   form .grid{grid-template-columns:1fr}
@@ -164,6 +181,32 @@ form .chips{margin-top:6px}
       <button type="button" class="chip-btn" data-days="7">1週間後23:59</button>
     </div>
     <div class="preview" id="quick-preview" hidden></div>
+
+    <div class="read-box">
+      <h3>リンク・ワンクリックで読み取る</h3>
+      <div class="read-row">
+        <input id="url-input" type="url" inputmode="url" placeholder="採用ページ・マイページのURLを貼る" aria-label="読み取るURL">
+        <button type="button" class="primary" id="btn-url">リンクから読み取る</button>
+      </div>
+      <div class="read-actions">
+        <button type="button" id="btn-clip">クリップボードから読み取る</button>
+      </div>
+      <p class="read-status" id="read-status" aria-live="polite"></p>
+      <p class="read-note">リンク読み取りは、URLを外部の中継サービス経由で開いて本文だけを判定します（登録内容が送られることはありません）。ログイン後のマイページはリンクでは読めないことがあります。その場合は下のワンクリックボタンか、文章のコピペを使ってください。読み取り結果は必ず上のプレビューで確認してから登録されます。</p>
+      <details id="bookmarklet-box">
+        <summary>ワンクリックボタン（ブックマークレット）の設置</summary>
+        <p class="read-note">採用ページやログイン後のマイページを開いた状態でこのボタンを押すと、締め切りらしい部分を抜き出してこのアプリが新しいタブで開き、プレビューに表示されます。</p>
+        <a class="bookmarklet-btn" id="bookmarklet-link" href="#" draggable="true">締め切りを読み取る</a>
+        <ol>
+          <li><strong>PC：</strong>上の「締め切りを読み取る」ボタンをブックマークバーへドラッグ＆ドロップしてください。あとは読み取りたいページでそのブックマークを押すだけです。</li>
+          <li><strong>iPhone：</strong>下の「コードをコピー」を押し、Safariで適当なページをブックマークに追加してから、ブックマークの編集でURL欄をコピーしたコードに貼り替えてください。読み取りたいページでそのブックマークを開くと使えます。</li>
+        </ol>
+        <div class="read-actions">
+          <button type="button" id="btn-copy-code">コードをコピー</button>
+        </div>
+        <textarea class="code-box" id="bookmarklet-code" rows="3" readonly aria-label="ワンクリック読み取りの設置用コード"></textarea>
+      </details>
+    </div>
   </section>
 
   <section class="stats" id="stats" aria-label="集計"></section>
@@ -662,6 +705,17 @@ function extractCompany(text, dates, times, typeHits) {
   }
   const isMailLike = text.length > 60 || text.includes("\n");
   if (isMailLike) {
+    /* ページタイトルなど1行目が企業名のことがある */
+    const firstLine = text.split("\n")[0].trim();
+    if (firstLine.length >= 2 && firstLine.length <= 40 &&
+        !/[0-9０-９]/.test(firstLine) &&
+        !/(締切|期限|案内|お知らせ|ログイン|ホーム|様|御中|こんにちは|お世話|いつも)/.test(firstLine) &&
+        !/[はがを]/.test(firstLine)) {
+      const cand = firstLine.split(/[|｜]/)[0]
+        .replace(/(マイページ|採用情報|採用サイト|採用ページ|新卒採用|公式サイト|トップページ)\s*$/, "")
+        .replace(/[\s\-–—:：]+$/, "").trim();
+      if (cand.length >= 2) return cand.slice(0, 100);
+    }
     const bracket = text.match(/【([^】]{2,30})】/);
     if (bracket && !/(締切|期限|案内|お知らせ|重要)/.test(bracket[1])) return bracket[1].trim().slice(0, 100);
     return "";
@@ -678,6 +732,145 @@ function extractCompany(text, dates, times, typeHits) {
     .filter((t) => t && !filler.test(t) && !/^[月火水木金土日]$/.test(t));
   if (!tokens.length) return "";
   return tokens.slice(0, 2).join("").slice(0, 100);
+}
+
+
+/* ---- リンク・ワンクリック読み取り ---- */
+const READ_KEYWORD = /(締め切り|締切|期限|必着|エントリーシート|(?<![A-Za-z])ES(?![A-Za-z])|エントリー|面接|面談|説明会|セミナー|座談会|web\s*テスト|ウェブテスト|適性検査|適性テスト|テストセンター|承諾|内定|株式会社|有限会社|合同会社|\d{1,2}\s*月\s*\d{1,2}\s*日|\d{1,2}\/\d{1,2}|今日|明日|明後日)/i;
+function extractDeadlineText(title, text) {
+  const lines = String(text || "").split(/\n+/)
+    .map((l) => l.replace(/[ \t　]+/g, " ").trim())
+    .filter((l) => l.length >= 2 && l.length <= 300);
+  const seen = new Set();
+  const picked = [];
+  let total = 0;
+  for (const line of lines) {
+    if (!READ_KEYWORD.test(line) || seen.has(line)) continue;
+    seen.add(line);
+    picked.push(line);
+    total += line.length + 1;
+    if (picked.length >= 40 || total >= 4000) break;
+  }
+  const body = picked.length ? picked.join("\n") : String(text || "").slice(0, 2000);
+  const head = String(title || "").trim();
+  return (head && !body.startsWith(head) ? head + "\n" : "") + body;
+}
+function readScore(parsed) {
+  return (parsed.datetime ? 3 : 0) + (parsed.company ? 2 : 0) +
+    (parsed.type && parsed.type !== "その他" ? 1 : 0);
+}
+function htmlToPlainText(html) {
+  const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
+  doc.querySelectorAll("script,style,noscript,iframe,svg").forEach((el) => el.remove());
+  doc.querySelectorAll("p,div,section,article,li,tr,h1,h2,h3,h4,h5,h6,dt,dd,table,ul,ol")
+    .forEach((el) => el.appendChild(doc.createTextNode("\n")));
+  doc.querySelectorAll("td,th").forEach((el) => el.appendChild(doc.createTextNode(" | ")));
+  const text = doc.body ? doc.body.textContent : "";
+  return { title: doc.title || "", text: text.replace(/[ \t　]+/g, " ").replace(/\n{3,}/g, "\n\n").trim() };
+}
+function parseReaderText(raw) {
+  let text = String(raw || "");
+  let title = "";
+  const m = text.match(/^Title:\s*(.+)$/m);
+  if (m) title = m[1].trim();
+  const marker = text.indexOf("Markdown Content:");
+  if (marker >= 0) text = text.slice(marker + "Markdown Content:".length);
+  text = text.replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^#{1,6}\s*/gm, "")
+    .replace(/[ \t　]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n").trim();
+  return { title: title, text: text };
+}
+function parseAllOriginsGet(raw) {
+  const data = JSON.parse(raw);
+  if (!data || typeof data.contents !== "string" || !data.contents)
+    throw new Error("中継サービスから本文を受け取れませんでした。");
+  return htmlToPlainText(data.contents);
+}
+function parseMicrolink(raw) {
+  const data = JSON.parse(raw);
+  const d = data && data.data;
+  if (!d || typeof d.html !== "string" || !d.html)
+    throw new Error("中継サービスから本文を受け取れませんでした。");
+  const parsed = htmlToPlainText(d.html);
+  if (d.title) parsed.title = d.title;
+  return parsed;
+}
+function buildUrlRoutes(target, retry) {
+  const enc = encodeURIComponent(target);
+  const bust = retry ? "&_=" + Date.now() : "";
+  const routes = [
+    { fetchUrl: "https://api.corsproxy.link/?url=" + enc + bust, ms: 12000, parse: htmlToPlainText },
+    { fetchUrl: "https://api.microlink.io/?url=" + enc +
+        "&data.html.selector=body&data.html.type=html" + (retry ? "&force=true" : ""),
+      ms: 15000, parse: parseMicrolink },
+    { fetchUrl: "https://r.jina.ai/" + target, ms: 15000, parse: parseReaderText },
+    { fetchUrl: "https://api.allorigins.win/raw?url=" + enc + bust, ms: 12000, parse: htmlToPlainText }
+  ];
+  if (!retry) {
+    routes.push(
+      { fetchUrl: target, ms: 6000, parse: htmlToPlainText },
+      { fetchUrl: "https://api.allorigins.win/get?url=" + enc, ms: 12000, parse: parseAllOriginsGet },
+      { fetchUrl: "https://api.codetabs.com/v1/proxy?quest=" + enc, ms: 12000, parse: htmlToPlainText }
+    );
+  }
+  return routes;
+}
+function validateReadUrl(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return { error: "採用ページのURLを入力してください。" };
+  let url;
+  try {
+    url = new URL(/^https?:\/\//i.test(s) ? s : "https://" + s);
+  } catch (e) {
+    return { error: "URLの形式が正しくありません。採用ページのURLをそのまま貼り付けてください。" };
+  }
+  const host = url.hostname.toLowerCase();
+  if (url.username || url.password || host === "localhost" || host.endsWith(".local") ||
+      /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) {
+    return { error: "このURLは読み取れません。公開されている採用ページのURLを貼り付けてください。" };
+  }
+  return { url: url.toString() };
+}
+/* ブックマークレット本体（開いているページ側で実行される。外部参照なし） */
+function bookmarkletMain(appUrl) {
+  var KEY = /(締め切り|締切|期限|必着|エントリーシート|ES|エントリー|面接|面談|説明会|セミナー|座談会|Webテスト|ウェブテスト|適性検査|適性テスト|テストセンター|承諾|内定|株式会社|有限会社|合同会社|[0-9]{1,2}月[0-9]{1,2}日|[0-9]{1,2}\/[0-9]{1,2}|今日|明日|明後日)/i;
+  var raw = (document.body && (document.body.innerText || document.body.textContent)) || "";
+  var lines = raw.split(/\n+/), picked = [], seen = {}, total = 0, i, line;
+  for (i = 0; i < lines.length; i++) {
+    line = lines[i].replace(/[ \t　]+/g, " ").replace(/^\s+|\s+$/g, "");
+    if (line.length < 2 || line.length > 300 || !KEY.test(line) || seen[line]) continue;
+    seen[line] = 1;
+    picked.push(line);
+    total += line.length + 1;
+    if (picked.length >= 40 || total >= 3500) break;
+  }
+  var text = picked.length ? picked.join("\n") : raw.replace(/\s+/g, " ").slice(0, 1500);
+  var payload = { t: document.title || "", u: location.href, x: text };
+  var encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+  window.open(appUrl + "#read=" + encodeURIComponent(encoded), "_blank");
+}
+function buildBookmarkletCode(appUrl) {
+  return "javascript:" + encodeURIComponent(
+    "(" + bookmarkletMain.toString() + ")(" + JSON.stringify(appUrl) + ");");
+}
+function encodeReadPayload(payload) {
+  return encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(payload)))));
+}
+function parseReadHash(hash) {
+  const m = String(hash || "").match(/^#read=(.+)$/);
+  if (!m) return null;
+  try {
+    const json = decodeURIComponent(escape(atob(decodeURIComponent(m[1]))));
+    const payload = JSON.parse(json);
+    if (!payload || typeof payload !== "object") return null;
+    return {
+      title: String(payload.t || "").slice(0, 300),
+      url: safeUrl(payload.u),
+      text: String(payload.x || "").slice(0, 6000)
+    };
+  } catch (e) { return null; }
 }
 
 function sampleItems() {
@@ -720,13 +913,15 @@ function init() {
   /* かんたん登録 */
   let quickOverride = null;
   let quickCompanyManual = "";
+  let quickSourceUrl = "";
   function quickState() {
     const parsed = parseQuick($("quick-input").value, new Date());
     return {
       company: parsed.company || quickCompanyManual.trim(),
       type: parsed.type,
       datetime: quickOverride || parsed.datetime,
-      parsedCompany: parsed.company
+      parsedCompany: parsed.company,
+      url: quickSourceUrl
     };
   }
   function updateQuick() {
@@ -743,7 +938,11 @@ function init() {
         "<span>種別：<span class=\"pv\">" + esc(st.type) + "</span></span>" +
         (st.datetime
           ? '<span>日時：<span class="pv">' + esc(fmtDate(st.datetime.toISOString())) + "</span></span>"
-          : '<span class="missing">日時が分かりません（上のチップか「明日23:59」のように入れてください）</span>');
+          : '<span class="missing">日時が分かりません（上のチップか「明日23:59」のように入れてください）</span>') +
+        (st.url
+          ? '<span class="src">マイページURLとして保存：' + esc(st.url) +
+            ' <button type="button" class="small" id="quick-url-clear">外す</button></span>'
+          : "");
     }
     $("btn-quick").disabled = !(st.company && st.datetime);
   }
@@ -753,7 +952,7 @@ function init() {
     const data = sanitize({
       company: st.company, type: st.type,
       datetime: st.datetime.toISOString(),
-      status: "未着手", priority: "中", memo: "", reflection: "", url: "", done: false
+      status: "未着手", priority: "中", memo: "", reflection: "", url: st.url || "", done: false
     });
     if (!data) return;
     items.push(data);
@@ -763,6 +962,7 @@ function init() {
     $("quick-input").value = "";
     quickOverride = null;
     quickCompanyManual = "";
+    quickSourceUrl = "";
     document.querySelectorAll("#quick-chips .chip-btn").forEach((b) => b.classList.remove("active"));
     updateQuick();
     $("quick-input").focus();
@@ -803,6 +1003,187 @@ function init() {
     if (!$("quick-input").value.trim()) $("quick-input").focus();
   });
   $("btn-quick").addEventListener("click", registerQuick);
+
+  /* ---- リンク・ワンクリック・クリップボード読み取り ---- */
+  function trackRead(kind) {
+    try {
+      if (window.goatcounter && typeof window.goatcounter.count === "function") {
+        window.goatcounter.count({ path: "shimekiri-read-" + kind, event: true });
+      }
+    } catch (e) {}
+  }
+  function readStatus(msg, kind) {
+    const el = $("read-status");
+    el.textContent = msg || "";
+    el.className = "read-status" + (kind ? " " + kind : "");
+  }
+  function applyReadText(text, sourceUrl, kind, isExcerpt) {
+    const excerpt = isExcerpt ? String(text || "") : extractDeadlineText("", text);
+    $("quick-input").value = excerpt;
+    quickSourceUrl = safeUrl(sourceUrl);
+    quickOverride = null;
+    quickCompanyManual = "";
+    document.querySelectorAll("#quick-chips .chip-btn").forEach((b) => b.classList.remove("active"));
+    updateQuick();
+    trackRead(kind);
+    const st = quickState();
+    const found = [];
+    if (st.company) found.push("企業名「" + st.company + "」");
+    if (st.type !== "その他") found.push("種別「" + st.type + "」");
+    if (st.datetime) found.push("日時「" + fmtDate(st.datetime.toISOString()) + "」");
+    readStatus(found.length
+      ? "読み取りました：" + found.join("・") + "。上のプレビューを確認・修正して「登録」を押してください。"
+      : "読み取りましたが、企業名や日時を判定できませんでした。プレビューで補って登録してください。",
+      found.length ? "ok" : "err");
+    document.querySelector(".quick").scrollIntoView({ behavior: "smooth", block: "start" });
+    return st;
+  }
+  function fetchRouteText(route, controllers) {
+    const controller = ("AbortController" in window) ? new AbortController() : null;
+    if (controller) controllers.push(controller);
+    const timer = controller ? setTimeout(() => controller.abort(), route.ms) : null;
+    const opts = { credentials: "omit" };
+    if (controller) opts.signal = controller.signal;
+    return fetch(route.fetchUrl, opts)
+      .then((res) => {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.text();
+      })
+      .then((body) => { if (timer) clearTimeout(timer); return body; },
+            (err) => { if (timer) clearTimeout(timer); throw err; });
+  }
+  function attemptUrlRound(target, retry, done) {
+    const routes = buildUrlRoutes(target, retry);
+    const controllers = [];
+    let settled = 0, finished = false, best = null;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      controllers.forEach((c) => { try { c.abort(); } catch (e) {} });
+      done(best);
+    }
+    routes.forEach((route) => {
+      fetchRouteText(route, controllers)
+        .then((body) => {
+          if (finished) return;
+          const parsed = route.parse(body);
+          if (!parsed.text || parsed.text.length < 30)
+            throw new Error("ページから文字を読み取れませんでした。");
+          const excerpt = extractDeadlineText(parsed.title, parsed.text);
+          const score = readScore(parseQuick(excerpt, new Date()));
+          if (!best || score > best.score) best = { score: score, excerpt: excerpt };
+          if (score >= 5) { finish(); return; }
+          settled++;
+          if (settled >= routes.length) finish();
+        })
+        .catch(() => {
+          if (finished) return;
+          settled++;
+          if (settled >= routes.length) finish();
+        });
+    });
+  }
+  function runUrlRead() {
+    const btn = $("btn-url");
+    const checked = validateReadUrl($("url-input").value);
+    if (checked.error) { readStatus(checked.error, "err"); return; }
+    const target = checked.url;
+    btn.disabled = true;
+    btn.textContent = "読み取り中…";
+    readStatus("複数の経路で読み取っています。数秒〜十数秒かかることがあります。");
+    function done(best) {
+      btn.disabled = false;
+      btn.textContent = "リンクから読み取る";
+      if (best) { applyReadText(best.excerpt, target, "url", true); return; }
+      readStatus("このページはリンクでは読み取れませんでした（ログインが必要なページや、サイト側の制限の場合があります）。" +
+        "ページを開いてワンクリックボタンを使うか、文章をコピーして上のかんたん登録に貼ってください。", "err");
+      const el = $("read-status");
+      el.appendChild(document.createElement("br"));
+      const a = document.createElement("a");
+      a.href = target;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = "対象ページを新しいタブで開く";
+      el.appendChild(a);
+    }
+    attemptUrlRound(target, false, (best) => {
+      if (best && best.score >= 3) { done(best); return; }
+      readStatus("まだはっきり読み取れていません。別の経路でもう一度試しています…");
+      setTimeout(() => {
+        attemptUrlRound(target, true, (best2) => {
+          const chosen = (best2 && (!best || best2.score >= best.score)) ? best2 : best;
+          done(chosen);
+        });
+      }, 1200);
+    });
+  }
+  $("btn-url").addEventListener("click", runUrlRead);
+  $("url-input").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); runUrlRead(); }
+  });
+  $("quick-preview").addEventListener("click", (ev) => {
+    if (ev.target.id === "quick-url-clear") {
+      quickSourceUrl = "";
+      updateQuick();
+    }
+  });
+  $("btn-clip").addEventListener("click", async () => {
+    if (!navigator.clipboard || !navigator.clipboard.readText) {
+      readStatus("このブラウザではクリップボードを直接読めません。文章をコピーして上のかんたん登録に貼り付けてください。", "err");
+      $("quick-input").focus();
+      return;
+    }
+    try {
+      const text = (await navigator.clipboard.readText() || "").trim();
+      if (!text) {
+        readStatus("クリップボードが空でした。先に文章やURLをコピーしてください。", "err");
+        return;
+      }
+      if (/^https?:\/\/\S+$/.test(text)) {
+        $("url-input").value = text;
+        runUrlRead();
+        return;
+      }
+      applyReadText(text, "", "clipboard");
+    } catch (e) {
+      readStatus("クリップボードの読み取りが許可されませんでした。文章をコピーして上のかんたん登録に貼り付けてください。", "err");
+      $("quick-input").focus();
+    }
+  });
+
+  /* ブックマークレット設置 */
+  const appUrl = location.href.split("#")[0].split("?")[0];
+  const bookmarkletCode = buildBookmarkletCode(appUrl);
+  $("bookmarklet-link").href = bookmarkletCode;
+  $("bookmarklet-code").value = bookmarkletCode;
+  $("bookmarklet-link").addEventListener("click", (ev) => {
+    ev.preventDefault();
+    toast("このボタンはブックマークバーへドラッグして使います");
+    $("bookmarklet-box").open = true;
+  });
+  $("btn-copy-code").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(bookmarkletCode);
+      toast("コードをコピーしました");
+    } catch (e) {
+      const ta = $("bookmarklet-code");
+      ta.focus(); ta.select();
+      try { document.execCommand("copy"); toast("コードをコピーしました"); }
+      catch (e2) { toast("コピーできませんでした。下のコードを長押しでコピーしてください"); }
+    }
+  });
+
+  /* ブックマークレットからの受け取り（#read=...） */
+  function consumeReadHash() {
+    const payload = parseReadHash(location.hash);
+    if (!payload) return false;
+    history.replaceState(null, "", location.pathname + location.search);
+    const text = (payload.title ? payload.title + "\n" : "") + payload.text;
+    applyReadText(text, payload.url, "bookmarklet", true);
+    toast("ワンクリックで読み取りました。内容を確認して登録してください");
+    return true;
+  }
+  window.addEventListener("hashchange", consumeReadHash);
 
   $("item-form").addEventListener("submit", (ev) => {
     ev.preventDefault();
@@ -924,6 +1305,7 @@ function init() {
   });
 
   render();
+  consumeReadHash();
   setInterval(renderCountdown, 1000);
   setInterval(render, 60000);
 }
