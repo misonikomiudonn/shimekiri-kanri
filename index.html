@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>就活用締め切り管理アプリ｜ES・Webテスト・面接の締め切りを一目で</title>
+<meta name="description" content="企業ごとのES・Webテスト・面接・説明会・承諾期限を登録すると、一番近い締め切りのカウントダウンと「今日やること」が自動で出る、28卒向けの無料締め切り管理アプリ。入力はこの端末に自動保存されます。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="就活用締め切り管理アプリ">
+<meta property="og:description" content="ES・Webテスト・面接の締め切りを登録すると、一番近い締め切りのカウントダウンと「今日やること」が自動で出ます。">
+<meta property="og:url" content="https://misonikomiudonn.github.io/shimekiri-kanri/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="就活用締め切り管理アプリ">
+<meta name="twitter:description" content="一番近い締め切りのカウントダウンと「今日やること」が自動で出る就活用アプリ。">
+<style>
+:root{
+  --bg:#f4f6fb; --card:#fff; --ink:#17203a; --muted:#667085; --line:#e3e8f2;
+  --brand:#3157d5; --brand2:#6d4bd8; --accent:#ff7a45;
+  --red:#d92d20; --redbg:#fef1f0; --amber:#b54708; --amberbg:#fffaeb;
+  --green:#067647; --greenbg:#ecfdf3; --bluebg:#eff4ff;
+  --radius:16px; --shadow:0 6px 24px rgba(23,32,58,.07);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+a{color:var(--brand)}
+.wrap{max-width:980px;margin:0 auto;padding:20px 16px 48px}
+header.top{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;justify-content:space-between;margin:8px 0 16px}
+h1{font-size:clamp(22px,4.5vw,32px);margin:0;line-height:1.25}
+.lead{color:var(--muted);margin:6px 0 0;font-size:14px;max-width:620px}
+.share{display:flex;gap:8px;flex-wrap:wrap}
+button,.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;min-height:38px}
+button:hover,.btn:hover{border-color:#c3cde3;background:#f8faff}
+button.primary{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;border:none;font-weight:700;padding:10px 20px}
+button.primary:hover{filter:brightness(1.07)}
+button.danger{color:var(--red)}
+button.small{padding:5px 11px;min-height:32px;font-size:13px}
+.hero{background:linear-gradient(135deg,#233a8f,#3157d5 55%,#6d4bd8);color:#fff;border-radius:22px;padding:24px 22px;box-shadow:var(--shadow);margin-bottom:16px}
+.hero .label{font-size:13px;opacity:.85;letter-spacing:.08em}
+.hero .target{font-size:clamp(19px,4vw,26px);font-weight:800;margin:4px 0 2px;word-break:break-word}
+.hero .when{opacity:.9;font-size:14px}
+.count{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.count .unit{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:14px;min-width:72px;text-align:center;padding:10px 8px}
+.count .num{font-size:32px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.count .cap{font-size:12px;opacity:.85}
+.hero.overdue{background:linear-gradient(135deg,#8f2323,#d92d20 60%,#e85d3d)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;margin-bottom:16px}
+.card h2{margin:0 0 12px;font-size:18px}
+.note{font-size:13px;color:var(--muted);background:var(--bluebg);border-radius:12px;padding:10px 12px;margin-bottom:16px}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 8px;text-align:center;box-shadow:var(--shadow)}
+.stat .v{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
+.stat .k{font-size:12px;color:var(--muted)}
+.stat.warn .v{color:var(--red)} .stat.today .v{color:var(--amber)}
+ol.today{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+ol.today li{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.rank{flex:0 0 auto;width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
+.today .co{font-weight:700;word-break:break-word}
+.today .meta,.item .meta{font-size:13px;color:var(--muted)}
+.reasons{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.chip{font-size:12px;border-radius:999px;padding:2px 9px;background:var(--bluebg);color:var(--brand);font-weight:600}
+.chip.p-high{background:var(--redbg);color:var(--red)}
+.chip.p-mid{background:var(--amberbg);color:var(--amber)}
+.chip.p-low{background:#f2f4f7;color:var(--muted)}
+.chip.done{background:var(--greenbg);color:var(--green)}
+.controls{display:grid;gap:10px}
+.controls .row{display:flex;gap:8px;flex-wrap:wrap}
+.controls input[type=search]{flex:1 1 200px}
+input,select,textarea{font:inherit;font-size:15px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fff;color:var(--ink);width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid #b9c8f5;border-color:var(--brand)}
+.controls select{width:auto;flex:1 1 130px}
+form .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+form label{font-size:13px;font-weight:700;display:grid;gap:5px}
+form label.full{grid-column:1/-1}
+form .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.group h2{display:flex;align-items:center;gap:8px}
+.group h2 .cnt{font-size:13px;color:var(--muted);font-weight:600}
+.items{display:grid;gap:10px}
+.item{border:1px solid var(--line);border-radius:14px;padding:13px 14px;display:flex;gap:12px;align-items:flex-start}
+.item.is-done{opacity:.62}
+.item.is-done .co{text-decoration:line-through}
+.item .main{flex:1;min-width:0}
+.item .co{font-weight:700;font-size:16px;word-break:break-word}
+.item .memo{font-size:13px;margin-top:6px;white-space:pre-wrap;word-break:break-word}
+.item .memo b{color:var(--muted);font-size:12px}
+.item .ops{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.check{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--muted);cursor:pointer;padding-top:2px}
+.check input{width:22px;height:22px;accent-color:var(--green);cursor:pointer}
+.empty{text-align:center;color:var(--muted);padding:26px 12px;font-size:14px}
+footer{color:var(--muted);font-size:13px;text-align:center;margin-top:26px;display:grid;gap:8px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#17203a;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:92vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%)}
+[hidden]{display:none!important}
+@media(max-width:640px){
+  .stats{grid-template-columns:repeat(3,1fr)}
+  form .grid{grid-template-columns:1fr}
+  .count .unit{min-width:calc(25% - 8px);flex:1}
+  .count .num{font-size:26px}
+  .hero{padding:18px 16px}
+  .card{padding:14px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>就活用締め切り管理アプリ</h1>
+      <p class="lead">企業ごとのES・Webテスト・面接の締め切りを入れると、一番近い締め切りのカウントダウンと「今日やること」が自動で出ます。</p>
+    </div>
+    <div class="share" aria-label="共有">
+      <button type="button" id="share-x">Xでシェア</button>
+      <button type="button" id="share-line">LINEで送る</button>
+      <button type="button" id="share-copy">リンクをコピー</button>
+    </div>
+  </header>
+
+  <section class="hero" id="hero" aria-live="off">
+    <div class="label" id="hero-label">一番近い締め切り</div>
+    <div class="target" id="hero-target">まだ登録がありません</div>
+    <div class="when" id="hero-when">下の「＋ 締め切りを追加」から登録してみてください。</div>
+    <div class="count" aria-label="残り時間">
+      <div class="unit"><div class="num" id="cd-d">--</div><div class="cap">日</div></div>
+      <div class="unit"><div class="num" id="cd-h">--</div><div class="cap">時間</div></div>
+      <div class="unit"><div class="num" id="cd-m">--</div><div class="cap">分</div></div>
+      <div class="unit"><div class="num" id="cd-s">--</div><div class="cap">秒</div></div>
+    </div>
+  </section>
+
+  <p class="note">入力はこの端末・このブラウザに自動保存されます。別の端末へ移すときはファイル保存/読み込みを使ってください。</p>
+
+  <section class="stats" id="stats" aria-label="集計"></section>
+
+  <section class="card">
+    <h2>今日やること</h2>
+    <div id="today-list"></div>
+  </section>
+
+  <section class="card controls" aria-label="検索と操作">
+    <div class="row">
+      <input type="search" id="q" placeholder="企業名・メモで検索" aria-label="検索">
+      <select id="f-type" aria-label="種別で絞り込み"><option value="">種別：すべて</option></select>
+      <select id="f-status" aria-label="状況で絞り込み"><option value="">状況：すべて</option></select>
+      <select id="f-priority" aria-label="優先度で絞り込み"><option value="">優先度：すべて</option></select>
+    </div>
+    <div class="row">
+      <button type="button" class="primary" id="btn-add">＋ 締め切りを追加</button>
+      <button type="button" id="btn-sample">サンプルで試す</button>
+      <button type="button" id="btn-export">ファイルに保存</button>
+      <button type="button" id="btn-import">ファイルから読み込む</button>
+      <input type="file" id="file-input" accept=".json,application/json" hidden>
+    </div>
+  </section>
+
+  <section class="card" id="form-card" hidden>
+    <h2 id="form-title">締め切りを追加</h2>
+    <form id="item-form">
+      <div class="grid">
+        <label>企業名（必須）<input id="in-company" required maxlength="100" placeholder="例：テスト商事"></label>
+        <label>締め切り種別<select id="in-type"></select></label>
+        <label>締め切り日時（必須）<input id="in-datetime" type="datetime-local" required></label>
+        <label>選考状況<select id="in-status"></select></label>
+        <label>優先度<select id="in-priority"></select></label>
+        <label>マイページURL<input id="in-url" type="url" inputmode="url" placeholder="https://…"></label>
+        <label class="full">メモ<textarea id="in-memo" rows="2" maxlength="1000" placeholder="提出物・持ち物・注意点など"></textarea></label>
+        <label class="full">振り返りメモ<textarea id="in-reflection" rows="2" maxlength="1000" placeholder="面接の感触・次に活かすことなど"></textarea></label>
+      </div>
+      <div class="actions">
+        <button type="submit" class="primary" id="btn-save">保存する</button>
+        <button type="button" id="btn-cancel">キャンセル</button>
+      </div>
+    </form>
+  </section>
+
+  <main id="groups"></main>
+
+  <footer>
+    <div>内定が出たら条件比較もどうぞ：<a href="https://misonikomiudonn.github.io/shuukatu/" target="_blank" rel="noopener">内定・労働条件比較アプリ</a></div>
+    <div>アクセス計測にはクッキーを使わないGoatCounterを利用しています。入力した企業名などの内容が送信されることはありません。</div>
+  </footer>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+"use strict";
+const STORAGE_KEY = "shimekiri-kanri-v1";
+const TYPES = ["ES", "Webテスト", "面接", "説明会", "承諾期限", "その他"];
+const STATUSES = ["未着手", "進行中", "提出済み", "結果待ち", "通過", "終了"];
+const PRIORITIES = ["高", "中", "低"];
+let items = load();
+let editingId = null;
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    const list = Array.isArray(parsed) ? parsed : parsed.items;
+    if (!Array.isArray(list)) return [];
+    return list.map(sanitize).filter(Boolean);
+  } catch (e) { return []; }
+}
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: items })); } catch (e) {}
+}
+function uid() {
+  return "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+}
+function sanitize(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const company = String(raw.company || "").trim().slice(0, 100);
+  const dt = new Date(raw.datetime);
+  if (!company || isNaN(dt.getTime())) return null;
+  return {
+    id: uid(),
+    company: company,
+    type: TYPES.includes(raw.type) ? raw.type : "その他",
+    datetime: dt.toISOString(),
+    status: STATUSES.includes(raw.status) ? raw.status : "未着手",
+    priority: PRIORITIES.includes(raw.priority) ? raw.priority : "中",
+    memo: String(raw.memo || "").slice(0, 1000),
+    reflection: String(raw.reflection || "").slice(0, 1000),
+    url: safeUrl(raw.url),
+    done: raw.done === true
+  };
+}
+function safeUrl(u) {
+  const s = String(u || "").trim();
+  if (!s) return "";
+  try {
+    const url = new URL(s);
+    return (url.protocol === "http:" || url.protocol === "https:") ? url.href : "";
+  } catch (e) { return ""; }
+}
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+const $ = (id) => document.getElementById(id);
+const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
+function fmtDate(iso) {
+  const d = new Date(iso);
+  const p = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate() +
+    "（" + WEEK[d.getDay()] + "）" + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+function startOfDay(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
+function dayDiff(iso, now) {
+  return Math.round((startOfDay(new Date(iso)) - startOfDay(now)) / 86400000);
+}
+function relLabel(item, now) {
+  const diff = new Date(item.datetime) - now;
+  const dd = dayDiff(item.datetime, now);
+  if (diff < 0) return "期限切れ";
+  if (dd === 0) return "今日締め切り";
+  if (dd === 1) return "明日締め切り";
+  return "あと" + dd + "日";
+}
+function priorityChip(p) {
+  const cls = p === "高" ? "p-high" : p === "中" ? "p-mid" : "p-low";
+  return '<span class="chip ' + cls + '">優先度' + esc(p) + "</span>";
+}
+let toastTimer = null;
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+function nearest(now) {
+  const open = items.filter((i) => !i.done)
+    .sort((a, b) => new Date(a.datetime) - new Date(b.datetime));
+  if (!open.length) return null;
+  const future = open.find((i) => new Date(i.datetime) >= now);
+  return future || open[open.length - 1];
+}
+function renderCountdown() {
+  const now = new Date();
+  const target = nearest(now);
+  const hero = $("hero");
+  if (!target) {
+    hero.classList.remove("overdue");
+    $("hero-label").textContent = "一番近い締め切り";
+    $("hero-target").textContent = items.length ? "未完了の締め切りはありません" : "まだ登録がありません";
+    $("hero-when").textContent = items.length
+      ? "おつかれさまです。新しい締め切りが決まったら追加してください。"
+      : "下の「＋ 締め切りを追加」から登録してみてください。";
+    ["cd-d", "cd-h", "cd-m", "cd-s"].forEach((id) => { $(id).textContent = "--"; });
+    return;
+  }
+  const diff = new Date(target.datetime) - now;
+  const overdue = diff < 0;
+  hero.classList.toggle("overdue", overdue);
+  $("hero-label").textContent = overdue ? "期限を過ぎた締め切り" : "一番近い締め切り";
+  $("hero-target").textContent = target.company + "／" + target.type;
+  $("hero-when").textContent = fmtDate(target.datetime) + "・" + relLabel(target, now) +
+    (overdue ? "（過ぎてからの時間を表示中）" : "");
+  let sec = Math.floor(Math.abs(diff) / 1000);
+  const d = Math.floor(sec / 86400); sec %= 86400;
+  const h = Math.floor(sec / 3600); sec %= 3600;
+  const m = Math.floor(sec / 60); const s = sec % 60;
+  const p = (n) => String(n).padStart(2, "0");
+  $("cd-d").textContent = d; $("cd-h").textContent = p(h);
+  $("cd-m").textContent = p(m); $("cd-s").textContent = p(s);
+}
+function rankScore(item, now) {
+  const dd = dayDiff(item.datetime, now);
+  const overdue = new Date(item.datetime) < now;
+  let score;
+  if (overdue) score = 100 + Math.min(-dd, 30);
+  else if (dd === 0) score = 90;
+  else if (dd === 1) score = 75;
+  else if (dd <= 3) score = 60;
+  else if (dd <= 7) score = 45;
+  else if (dd <= 14) score = 28;
+  else score = Math.max(5, 20 - dd);
+  score += item.priority === "高" ? 25 : item.priority === "中" ? 12 : 0;
+  if (item.status === "未着手") score += 5;
+  return score;
+}
+function rankReasons(item, now) {
+  const reasons = [relLabel(item, now)];
+  if (item.priority === "高") reasons.push("優先度高");
+  if (item.status === "未着手") reasons.push("未着手");
+  if (item.type === "承諾期限") reasons.push("承諾期限は要確認");
+  return reasons;
+}
+function renderToday(now) {
+  const ranked = items.filter((i) => !i.done)
+    .map((i) => ({ item: i, score: rankScore(i, now) }))
+    .sort((a, b) => b.score - a.score || new Date(a.item.datetime) - new Date(b.item.datetime))
+    .slice(0, 5);
+  if (!ranked.length) {
+    $("today-list").innerHTML = '<div class="empty">未完了の締め切りはありません。登録すると、締め切りの近さと優先度から自動で並びます。</div>';
+    return;
+  }
+  $("today-list").innerHTML = '<ol class="today">' + ranked.map((r, idx) =>
+    "<li><div class=\"rank\">" + (idx + 1) + "</div><div>" +
+    '<div class="co">' + esc(r.item.company) + "</div>" +
+    '<div class="meta">' + esc(r.item.type) + "・" + esc(fmtDate(r.item.datetime)) +
+    "・" + esc(r.item.status) + "</div>" +
+    '<div class="reasons">' + priorityChip(r.item.priority) +
+    rankReasons(r.item, now).map((x) => '<span class="chip">' + esc(x) + "</span>").join("") +
+    "</div></div></li>"
+  ).join("") + "</ol>";
+}
+function renderStats(now) {
+  const open = items.filter((i) => !i.done);
+  const today = open.filter((i) => dayDiff(i.datetime, now) === 0 && new Date(i.datetime) >= now).length;
+  const week = open.filter((i) => { const dd = dayDiff(i.datetime, now); return dd >= 0 && dd <= 7 && new Date(i.datetime) >= now; }).length;
+  const overdue = open.filter((i) => new Date(i.datetime) < now).length;
+  const doneCount = items.length - open.length;
+  const rate = items.length ? Math.round(doneCount / items.length * 100) : 0;
+  const cell = (v, k, cls) =>
+    '<div class="stat ' + (cls || "") + '"><div class="v">' + esc(v) + '</div><div class="k">' + esc(k) + "</div></div>";
+  $("stats").innerHTML =
+    cell(open.length, "未完了") + cell(today, "今日締め切り", "today") +
+    cell(week, "7日以内") + cell(overdue, "期限切れ", overdue ? "warn" : "") +
+    cell(rate + "%", "完了率（" + doneCount + "/" + items.length + "件）");
+}
+function groupOf(item, now) {
+  if (item.done) return "完了";
+  if (new Date(item.datetime) < now) return "期限切れ";
+  const dd = dayDiff(item.datetime, now);
+  if (dd === 0) return "今日";
+  if (dd <= 7) return "今週（7日以内）";
+  return "それ以降";
+}
+function filtered() {
+  const q = $("q").value.trim().toLowerCase();
+  const ft = $("f-type").value, fs = $("f-status").value, fp = $("f-priority").value;
+  return items.filter((i) => {
+    if (ft && i.type !== ft) return false;
+    if (fs && i.status !== fs) return false;
+    if (fp && i.priority !== fp) return false;
+    if (q) {
+      const hay = (i.company + " " + i.type + " " + i.memo + " " + i.reflection).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+function itemHtml(item, now) {
+  const url = safeUrl(item.url);
+  return '<article class="item' + (item.done ? " is-done" : "") + '">' +
+    '<label class="check"><input type="checkbox" data-act="toggle" data-id="' + esc(item.id) + '"' +
+      (item.done ? " checked" : "") + ' aria-label="完了にする">完了</label>' +
+    '<div class="main">' +
+      '<div class="co">' + esc(item.company) + "</div>" +
+      '<div class="meta">' + esc(item.type) + "・" + esc(fmtDate(item.datetime)) +
+        "・" + esc(relLabel(item, now)) + "・" + esc(item.status) + "</div>" +
+      '<div class="reasons">' + priorityChip(item.priority) +
+        (item.done ? '<span class="chip done">完了</span>' : "") + "</div>" +
+      (item.memo ? '<div class="memo"><b>メモ</b>\n' + esc(item.memo) + "</div>" : "") +
+      (item.reflection ? '<div class="memo"><b>振り返り</b>\n' + esc(item.reflection) + "</div>" : "") +
+      '<div class="ops">' +
+        (url ? '<a class="btn small" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">マイページを開く</a>' : "") +
+        '<button type="button" class="small" data-act="edit" data-id="' + esc(item.id) + '">編集</button>' +
+        '<button type="button" class="small danger" data-act="delete" data-id="' + esc(item.id) + '">削除</button>' +
+      "</div>" +
+    "</div></article>";
+}
+function renderGroups(now) {
+  const order = ["期限切れ", "今日", "今週（7日以内）", "それ以降", "完了"];
+  const list = filtered();
+  if (!items.length) {
+    $("groups").innerHTML = '<section class="card"><div class="empty">まだ何も登録されていません。<br>「＋ 締め切りを追加」か「サンプルで試す」から始めてみてください。</div></section>';
+    return;
+  }
+  if (!list.length) {
+    $("groups").innerHTML = '<section class="card"><div class="empty">検索・絞り込みに合う締め切りがありません。</div></section>';
+    return;
+  }
+  $("groups").innerHTML = order.map((g) => {
+    const inGroup = list.filter((i) => groupOf(i, now) === g)
+      .sort((a, b) => g === "完了"
+        ? new Date(b.datetime) - new Date(a.datetime)
+        : new Date(a.datetime) - new Date(b.datetime));
+    if (!inGroup.length) return "";
+    return '<section class="card group"><h2>' + esc(g) +
+      ' <span class="cnt">' + inGroup.length + '件</span></h2><div class="items">' +
+      inGroup.map((i) => itemHtml(i, now)).join("") + "</div></section>";
+  }).join("");
+}
+function render() {
+  const now = new Date();
+  renderCountdown();
+  renderStats(now);
+  renderToday(now);
+  renderGroups(now);
+}
+function fillSelect(el, values, keepFirst) {
+  const first = keepFirst ? el.options[0].outerHTML : "";
+  el.innerHTML = first + values.map((v) =>
+    '<option value="' + esc(v) + '">' + esc(v) + "</option>").join("");
+}
+function toLocalInput(iso) {
+  const d = new Date(iso);
+  const p = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) +
+    "T" + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+function openForm(item) {
+  editingId = item ? item.id : null;
+  $("form-title").textContent = item ? "締め切りを編集" : "締め切りを追加";
+  $("in-company").value = item ? item.company : "";
+  $("in-type").value = item ? item.type : "ES";
+  const def = new Date(Date.now() + 86400000); def.setHours(23, 59, 0, 0);
+  $("in-datetime").value = toLocalInput(item ? item.datetime : def.toISOString());
+  $("in-status").value = item ? item.status : "未着手";
+  $("in-priority").value = item ? item.priority : "中";
+  $("in-url").value = item ? item.url : "";
+  $("in-memo").value = item ? item.memo : "";
+  $("in-reflection").value = item ? item.reflection : "";
+  $("form-card").hidden = false;
+  $("form-card").scrollIntoView({ behavior: "smooth", block: "start" });
+  $("in-company").focus();
+}
+function closeForm() { $("form-card").hidden = true; editingId = null; }
+function trackAdd() {
+  try {
+    if (window.goatcounter && typeof window.goatcounter.count === "function") {
+      window.goatcounter.count({ path: "shimekiri-add-company", event: true });
+    }
+  } catch (e) {}
+}
+
+function sampleItems() {
+  const at = (days, h, m) => {
+    const d = new Date(); d.setDate(d.getDate() + days); d.setHours(h, m, 0, 0);
+    return d.toISOString();
+  };
+  return [
+    { company: "サンプル商事", type: "ES", datetime: at(0, 23, 59), status: "進行中", priority: "高", memo: "自己PRと志望動機を最終確認して提出", reflection: "", url: "", done: false },
+    { company: "サンプル製作所", type: "Webテスト", datetime: at(1, 23, 59), status: "未着手", priority: "高", memo: "SPI。電卓とメモ用紙を用意", reflection: "", url: "", done: false },
+    { company: "サンプル銀行", type: "面接", datetime: at(3, 14, 0), status: "進行中", priority: "中", memo: "オンライン面接。開始10分前に接続確認", reflection: "", url: "", done: false },
+    { company: "サンプル出版", type: "説明会", datetime: at(6, 17, 0), status: "未着手", priority: "低", memo: "参加後に選考案内が来るか確認", reflection: "", url: "", done: false },
+    { company: "サンプル食品", type: "ES", datetime: at(-2, 23, 59), status: "提出済み", priority: "中", memo: "", reflection: "設問ごとに文字数を先に決めると書きやすかった", url: "", done: true }
+  ].map(sanitize).filter(Boolean);
+}
+function init() {
+  fillSelect($("f-type"), TYPES, true);
+  fillSelect($("f-status"), STATUSES, true);
+  fillSelect($("f-priority"), PRIORITIES, true);
+  fillSelect($("in-type"), TYPES, false);
+  fillSelect($("in-status"), STATUSES, false);
+  fillSelect($("in-priority"), PRIORITIES, false);
+
+  ["q", "f-type", "f-status", "f-priority"].forEach((id) => {
+    $(id).addEventListener("input", render);
+    $(id).addEventListener("change", render);
+  });
+  $("btn-add").addEventListener("click", () => openForm(null));
+  $("btn-cancel").addEventListener("click", closeForm);
+
+  $("item-form").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const rawUrl = $("in-url").value.trim();
+    if (rawUrl && !safeUrl(rawUrl)) {
+      toast("マイページURLは http:// または https:// で始まるURLを入れてください");
+      return;
+    }
+    const data = sanitize({
+      company: $("in-company").value,
+      type: $("in-type").value,
+      datetime: new Date($("in-datetime").value).toISOString(),
+      status: $("in-status").value,
+      priority: $("in-priority").value,
+      memo: $("in-memo").value,
+      reflection: $("in-reflection").value,
+      url: rawUrl,
+      done: editingId ? (items.find((i) => i.id === editingId) || {}).done : false
+    });
+    if (!data) { toast("企業名と締め切り日時を確認してください"); return; }
+    if (editingId) {
+      data.id = editingId;
+      items = items.map((i) => (i.id === editingId ? data : i));
+      toast("保存しました");
+    } else {
+      items.push(data);
+      trackAdd();
+      toast("追加しました");
+    }
+    save(); closeForm(); render();
+  });
+
+  $("groups").addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-act]");
+    if (!btn || btn.dataset.act === "toggle") return;
+    const item = items.find((i) => i.id === btn.dataset.id);
+    if (!item) return;
+    if (btn.dataset.act === "edit") openForm(item);
+    if (btn.dataset.act === "delete") {
+      if (!confirm("「" + item.company + "」の締め切りを削除しますか？")) return;
+      items = items.filter((i) => i.id !== item.id);
+      save(); render(); toast("削除しました");
+    }
+  });
+  $("groups").addEventListener("change", (ev) => {
+    const box = ev.target.closest('[data-act="toggle"]');
+    if (!box) return;
+    const item = items.find((i) => i.id === box.dataset.id);
+    if (!item) return;
+    item.done = box.checked;
+    save(); render();
+    toast(item.done ? "完了にしました" : "未完了に戻しました");
+  });
+
+  $("btn-sample").addEventListener("click", () => {
+    if (items.length && !confirm("サンプルを読み込むと、現在のリストは置き換わります。よろしいですか？")) return;
+    items = sampleItems();
+    save(); render(); toast("サンプルを読み込みました");
+  });
+
+  $("btn-export").addEventListener("click", () => {
+    const payload = JSON.stringify({ app: "shimekiri-kanri", version: 1, items: items }, null, 2);
+    const blob = new Blob([payload], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "shimekiri-kanri.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast("ファイルに保存しました");
+  });
+  $("btn-import").addEventListener("click", () => $("file-input").click());
+  $("file-input").addEventListener("change", (ev) => {
+    const file = ev.target.files[0];
+    ev.target.value = "";
+    if (!file) return;
+    file.text().then((text) => {
+      let parsed;
+      try { parsed = JSON.parse(text); } catch (e) { toast("読み込めませんでした（JSONファイルか確認してください）"); return; }
+      const list = Array.isArray(parsed) ? parsed : parsed.items;
+      if (!Array.isArray(list)) { toast("読み込めませんでした（形式が違います）"); return; }
+      const cleaned = list.map(sanitize).filter(Boolean);
+      if (!cleaned.length) { toast("読み込める締め切りがありませんでした"); return; }
+      if (items.length && !confirm("ファイルから読み込むと、現在のリストは置き換わります。よろしいですか？")) return;
+      items = cleaned;
+      save(); render();
+      toast(cleaned.length + "件を読み込みました");
+    }).catch(() => toast("読み込めませんでした"));
+  });
+
+  const shareText = "就活用締め切り管理アプリ｜ES・Webテスト・面接の締め切りを入れると、一番近い締め切りのカウントダウンと「今日やること」が自動で出ます。";
+  $("share-x").addEventListener("click", () => {
+    window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(shareText) +
+      "&url=" + encodeURIComponent(location.href), "_blank", "noopener");
+  });
+  $("share-line").addEventListener("click", () => {
+    window.open("https://line.me/R/msg/text/?" +
+      encodeURIComponent(shareText + "\n" + location.href), "_blank", "noopener");
+  });
+  $("share-copy").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      toast("リンクをコピーしました");
+    } catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = location.href;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); toast("リンクをコピーしました"); }
+      catch (e2) { toast("コピーできませんでした。アドレスバーのURLをコピーしてください"); }
+      ta.remove();
+    }
+  });
+
+  render();
+  setInterval(renderCountdown, 1000);
+  setInterval(render, 60000);
+}
+document.addEventListener("DOMContentLoaded", init);
+</script>
+<script data-goatcounter="https://misonikomiudonn.goatcounter.com/count"
+        async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>
