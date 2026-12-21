@@ -128,6 +128,58 @@ form .chips{margin-top:6px}
 .bookmarklet-btn:active{cursor:grabbing}
 .code-box{font-size:11px;font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
 .preview .src{font-size:12px;color:var(--muted)}
+.save-bar{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:13px 16px;margin-bottom:16px;display:grid;gap:8px}
+.save-bar .save-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.save-status{font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:7px;margin-right:auto}
+.save-status::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--green);flex:0 0 auto}
+.save-status.warn{color:var(--red)}
+.save-status.warn::before{background:var(--red)}
+.save-note{font-size:12px;color:var(--muted);margin:0}
+.backup-remind{font-size:13px;color:var(--amber);background:var(--amberbg);border-radius:10px;padding:8px 11px;margin:0}
+.view-toggle{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:#fff;gap:3px}
+.view-toggle button{border:none;min-height:32px;padding:5px 16px;font-weight:700;color:var(--muted)}
+.view-toggle button.active{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff}
+.cal-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.cal-head h2{margin:0 auto 0 0}
+.cal-title{font-size:19px;font-weight:800;margin-right:auto}
+.cal-legend{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;font-size:12px;color:var(--muted);align-items:center}
+.cal-legend .lg{display:inline-flex;align-items:center;gap:4px}
+.cal-legend .sw{width:12px;height:12px;border-radius:4px;display:inline-block}
+.cal-week,.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.cal-week div{text-align:center;font-size:12px;font-weight:800;color:var(--muted);padding:3px 0}
+.cal-week .sun{color:var(--red)} .cal-week .sat{color:var(--brand)}
+.cal-cell{border:1px solid var(--line);border-radius:11px;min-height:96px;padding:5px;background:#fff;cursor:pointer;min-width:0;overflow:hidden}
+.cal-cell:hover{border-color:#c3cde3}
+.cal-cell.other{background:#f8f9fc;color:#a6aec2}
+.cal-cell.today{border:2px solid var(--brand);background:var(--bluebg)}
+.cal-cell.selected{outline:2px solid var(--accent);outline-offset:-2px}
+.cal-daynum{font-size:13px;font-weight:800;line-height:1.2;margin-bottom:4px}
+.cal-cell.sun .cal-daynum{color:var(--red)}
+.cal-cell.sat .cal-daynum{color:var(--brand)}
+.cal-cell.today .cal-daynum{display:inline-block;background:var(--brand);color:#fff;border-radius:999px;padding:0 7px}
+.cal-chip{display:block;width:100%;text-align:left;border:none;border-radius:7px;padding:3px 6px;margin:0 0 3px;font-size:11px;line-height:1.3;min-height:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.cal-chip:hover{filter:brightness(.96)}
+.cal-chip .t{font-variant-numeric:tabular-nums;opacity:.75;font-weight:700}
+.cal-chip.prio-high{box-shadow:inset 0 0 0 2px var(--red)}
+.cal-chip .prio{color:var(--red);font-weight:900}
+.cal-chip.is-overdue{background:var(--red)!important;color:#fff!important}
+.cal-chip.is-overdue .prio{color:#fff}
+.cal-chip.is-done{background:#eef0f4!important;color:#98a2b3!important;text-decoration:line-through}
+.cal-more{font-size:11px;color:var(--brand);font-weight:800;padding:1px 4px}
+.type-es{background:#e0eaff;color:#2447a8}.type-web{background:#e6f4ea;color:#137333}
+.type-interview{background:#fde8e0;color:#b54708}.type-briefing{background:#efe7fd;color:#5b3bb5}
+.type-accept{background:#fde3ec;color:#b4235a}.type-other{background:#eef0f4;color:#475467}
+.cal-detail{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+.cal-detail h3{margin:0 0 10px;font-size:16px}
+.cal-filter-note{font-size:12px;color:var(--amber);font-weight:700}
+@media(max-width:640px){
+  .cal-cell{min-height:74px;padding:3px;border-radius:8px}
+  .cal-grid,.cal-week{gap:3px}
+  .cal-chip{font-size:9px;padding:2px 3px;border-radius:5px}
+  .cal-chip .tp{display:none}
+  .cal-daynum{font-size:11px}
+  .save-status{margin-right:0;width:100%}
+}
 @media(max-width:640px){
   .stats{grid-template-columns:repeat(3,1fr)}
   form .grid{grid-template-columns:1fr}
@@ -164,7 +216,17 @@ form .chips{margin-top:6px}
     </div>
   </section>
 
-  <p class="note">入力はこの端末・このブラウザに自動保存されます。別の端末へ移すときはファイル保存/読み込みを使ってください。</p>
+  <section class="save-bar" aria-label="保存">
+    <div class="save-row">
+      <span class="save-status" id="save-status" role="status" aria-live="polite">この端末に自動保存中</span>
+      <button type="button" id="btn-save-now">今すぐ保存</button>
+      <button type="button" id="btn-export">バックアップをファイルに保存</button>
+      <button type="button" id="btn-import">バックアップから復元</button>
+      <input type="file" id="file-input" accept=".json,application/json" hidden>
+    </div>
+    <p class="backup-remind" id="backup-remind" hidden>登録が増えてきました。ブラウザのデータを消すと入力も消えるので、たまに「バックアップをファイルに保存」をしておくと安心です。</p>
+    <p class="save-note">入力は同じ端末・同じブラウザに自動保存されます（登録・編集・削除・完了のたびに保存）。端末を変えるときはバックアップファイルで移してください。ブラウザのデータ削除で消えるため、時々のバックアップがおすすめです。</p>
+  </section>
 
   <section class="card quick" aria-label="かんたん登録">
     <h2>かんたん登録</h2>
@@ -226,9 +288,10 @@ form .chips{margin-top:6px}
     <div class="row">
       <button type="button" class="primary" id="btn-add">＋ 締め切りを追加</button>
       <button type="button" id="btn-sample">サンプルで試す</button>
-      <button type="button" id="btn-export">ファイルに保存</button>
-      <button type="button" id="btn-import">ファイルから読み込む</button>
-      <input type="file" id="file-input" accept=".json,application/json" hidden>
+      <span class="view-toggle" role="group" aria-label="表示形式">
+        <button type="button" id="view-list" aria-pressed="true">一覧</button>
+        <button type="button" id="view-calendar" aria-pressed="false">カレンダー</button>
+      </span>
     </div>
   </section>
 
@@ -265,6 +328,30 @@ form .chips{margin-top:6px}
     </form>
   </section>
 
+  <section class="card" id="calendar-card" hidden aria-label="カレンダー表示">
+    <div class="cal-head">
+      <span class="cal-title" id="cal-title"></span>
+      <span class="cal-filter-note" id="cal-filter-note" hidden>検索・絞り込み中</span>
+      <button type="button" class="small" id="cal-prev" aria-label="前の月">◀ 前月</button>
+      <button type="button" class="small" id="cal-this">今月</button>
+      <button type="button" class="small" id="cal-next" aria-label="次の月">翌月 ▶</button>
+    </div>
+    <div class="cal-legend" aria-label="種別の色">
+      <span class="lg"><span class="sw type-es"></span>ES</span>
+      <span class="lg"><span class="sw type-web"></span>Webテスト</span>
+      <span class="lg"><span class="sw type-interview"></span>面接</span>
+      <span class="lg"><span class="sw type-briefing"></span>説明会</span>
+      <span class="lg"><span class="sw type-accept"></span>承諾期限</span>
+      <span class="lg"><span class="sw type-other"></span>その他</span>
+      <span class="lg">赤枠＝優先度高／赤＝期限切れ／グレー＝完了</span>
+    </div>
+    <div class="cal-week" aria-hidden="true">
+      <div class="sun">日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div class="sat">土</div>
+    </div>
+    <div class="cal-grid" id="cal-grid"></div>
+    <div class="cal-detail" id="cal-detail"></div>
+  </section>
+
   <main id="groups"></main>
 
   <footer>
@@ -276,11 +363,20 @@ form .chips{margin-top:6px}
 <script>
 "use strict";
 const STORAGE_KEY = "shimekiri-kanri-v1";
+const VIEW_KEY = "shimekiri-kanri-view";
+const BACKUP_KEY = "shimekiri-kanri-last-backup";
 const TYPES = ["ES", "Webテスト", "面接", "説明会", "承諾期限", "その他"];
 const STATUSES = ["未着手", "進行中", "提出済み", "結果待ち", "通過", "終了"];
 const PRIORITIES = ["高", "中", "低"];
 let items = load();
 let editingId = null;
+let lastSavedAt = null;
+let saveFailed = false;
+let viewMode = "list";
+try { if (localStorage.getItem(VIEW_KEY) === "calendar") viewMode = "calendar"; } catch (e) {}
+const calNowInit = new Date();
+let calCursor = { y: calNowInit.getFullYear(), m: calNowInit.getMonth() };
+let calSelectedKey = null;
 
 function load() {
   try {
@@ -293,7 +389,45 @@ function load() {
   } catch (e) { return []; }
 }
 function save() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: items })); } catch (e) {}
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: items }));
+    lastSavedAt = new Date();
+    saveFailed = false;
+  } catch (e) {
+    saveFailed = true;
+  }
+  renderSaveStatus();
+  return !saveFailed;
+}
+function fmtTime(d) {
+  const p = (n) => String(n).padStart(2, "0");
+  return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+function lastBackupAt() {
+  try {
+    const v = Number(localStorage.getItem(BACKUP_KEY));
+    return v > 0 ? new Date(v) : null;
+  } catch (e) { return null; }
+}
+function shouldShowBackupReminder(count, lastBackup, now) {
+  if (count < 5) return false;
+  if (!lastBackup) return true;
+  return (now - lastBackup) > 14 * 86400000;
+}
+function renderSaveStatus() {
+  const el = document.getElementById("save-status");
+  if (!el) return;
+  if (saveFailed) {
+    el.textContent = "保存できませんでした（ブラウザの空き容量や設定を確認し、バックアップをファイルに保存してください）";
+    el.classList.add("warn");
+  } else {
+    el.textContent = lastSavedAt
+      ? "この端末に自動保存中・最終保存 " + fmtTime(lastSavedAt)
+      : "この端末に自動保存中";
+    el.classList.remove("warn");
+  }
+  const remind = document.getElementById("backup-remind");
+  if (remind) remind.hidden = !shouldShowBackupReminder(items.length, lastBackupAt(), new Date());
 }
 function uid() {
   return "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
@@ -516,12 +650,111 @@ function renderGroups(now) {
       inGroup.map((i) => itemHtml(i, now)).join("") + "</div></section>";
   }).join("");
 }
+const TYPE_CLASS = {
+  "ES": "type-es", "Webテスト": "type-web", "面接": "type-interview",
+  "説明会": "type-briefing", "承諾期限": "type-accept", "その他": "type-other"
+};
+const CAL_MAX_CHIPS = 3;
+function dateKey(d) {
+  const p = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+function buildCalendarCells(year, monthIndex) {
+  const first = new Date(year, monthIndex, 1);
+  const start = new Date(year, monthIndex, 1 - first.getDay());
+  const cells = [];
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+    cells.push({ date: d, key: dateKey(d), inMonth: d.getMonth() === monthIndex });
+  }
+  return cells;
+}
+function groupItemsByDay(list) {
+  const map = {};
+  list.slice()
+    .sort((a, b) => new Date(a.datetime) - new Date(b.datetime))
+    .forEach((item) => {
+      const k = dateKey(new Date(item.datetime));
+      if (!map[k]) map[k] = [];
+      map[k].push(item);
+    });
+  return map;
+}
+function calChipHtml(item, now) {
+  const d = new Date(item.datetime);
+  const p = (n) => String(n).padStart(2, "0");
+  const overdue = !item.done && d < now;
+  const cls = "cal-chip " + (TYPE_CLASS[item.type] || "type-other") +
+    (item.priority === "高" ? " prio-high" : "") +
+    (overdue ? " is-overdue" : "") + (item.done ? " is-done" : "");
+  const label = item.company + " " + item.type + " " + fmtDate(item.datetime) +
+    (item.priority === "高" ? " 優先度高" : "") + (overdue ? " 期限切れ" : "") +
+    (item.done ? " 完了" : "");
+  return '<button type="button" class="' + cls + '" data-cal-edit="' + esc(item.id) +
+    '" title="' + esc(label) + '" aria-label="' + esc(label) + '">' +
+    '<span class="t">' + p(d.getHours()) + ":" + p(d.getMinutes()) + "</span> " +
+    (item.priority === "高" ? '<span class="prio">高</span> ' : "") +
+    esc(item.company) + '<span class="tp">・' + esc(item.type) + "</span></button>";
+}
+function filtersActive() {
+  return !!($("q").value.trim() || $("f-type").value || $("f-status").value || $("f-priority").value);
+}
+function renderCalendar(now) {
+  if (!calSelectedKey) calSelectedKey = dateKey(now);
+  $("cal-title").textContent = calCursor.y + "年" + (calCursor.m + 1) + "月";
+  $("cal-filter-note").hidden = !filtersActive();
+  const byDay = groupItemsByDay(filtered());
+  const todayKey = dateKey(now);
+  $("cal-grid").innerHTML = buildCalendarCells(calCursor.y, calCursor.m).map((cell) => {
+    const dayItems = byDay[cell.key] || [];
+    const shown = dayItems.slice(0, CAL_MAX_CHIPS);
+    const rest = dayItems.length - shown.length;
+    const dow = cell.date.getDay();
+    const cls = "cal-cell" + (cell.inMonth ? "" : " other") +
+      (cell.key === todayKey ? " today" : "") +
+      (cell.key === calSelectedKey ? " selected" : "") +
+      (dow === 0 ? " sun" : dow === 6 ? " sat" : "");
+    return '<div class="' + cls + '" data-cal-day="' + cell.key + '" role="button" tabindex="0" aria-label="' +
+      cell.date.getFullYear() + "年" + (cell.date.getMonth() + 1) + "月" + cell.date.getDate() + "日" +
+      (dayItems.length ? " 締め切り" + dayItems.length + "件" : "") + '">' +
+      '<div class="cal-daynum">' + cell.date.getDate() + "</div>" +
+      shown.map((i) => calChipHtml(i, now)).join("") +
+      (rest > 0 ? '<div class="cal-more">+' + rest + "件</div>" : "") +
+      "</div>";
+  }).join("");
+  const sel = byDay[calSelectedKey] || [];
+  const selDate = new Date(calSelectedKey + "T00:00:00");
+  $("cal-detail").innerHTML = "<h3>" + selDate.getFullYear() + "年" + (selDate.getMonth() + 1) + "月" +
+    selDate.getDate() + "日（" + WEEK[selDate.getDay()] + "）の締め切り " + sel.length + "件</h3>" +
+    (sel.length
+      ? '<div class="items">' + sel.map((i) => itemHtml(i, now)).join("") + "</div>"
+      : '<div class="empty">この日の締め切りはありません。日付をタップするとその日の一覧が出ます。</div>');
+}
+function setViewMode(mode) {
+  viewMode = mode === "calendar" ? "calendar" : "list";
+  try { localStorage.setItem(VIEW_KEY, viewMode); } catch (e) {}
+  render();
+}
+function focusCalendarDate(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return;
+  calCursor = { y: d.getFullYear(), m: d.getMonth() };
+  calSelectedKey = dateKey(d);
+}
 function render() {
   const now = new Date();
   renderCountdown();
   renderStats(now);
   renderToday(now);
-  renderGroups(now);
+  renderSaveStatus();
+  const isCal = viewMode === "calendar";
+  $("calendar-card").hidden = !isCal;
+  $("groups").hidden = isCal;
+  $("view-list").classList.toggle("active", !isCal);
+  $("view-calendar").classList.toggle("active", isCal);
+  $("view-list").setAttribute("aria-pressed", String(!isCal));
+  $("view-calendar").setAttribute("aria-pressed", String(isCal));
+  if (isCal) renderCalendar(now); else renderGroups(now);
 }
 function fillSelect(el, values, keepFirst) {
   const first = keepFirst ? el.options[0].outerHTML : "";
@@ -957,6 +1190,7 @@ function init() {
     if (!data) return;
     items.push(data);
     trackAdd();
+    focusCalendarDate(data.datetime);
     save(); render();
     toast("登録しました：" + data.company + "／" + data.type + " " + fmtDate(data.datetime));
     $("quick-input").value = "";
@@ -1213,10 +1447,11 @@ function init() {
       trackAdd();
       toast("追加しました");
     }
+    focusCalendarDate(data.datetime);
     save(); closeForm(); render();
   });
 
-  $("groups").addEventListener("click", (ev) => {
+  function handleItemClick(ev) {
     const btn = ev.target.closest("[data-act]");
     if (!btn || btn.dataset.act === "toggle") return;
     const item = items.find((i) => i.id === btn.dataset.id);
@@ -1232,8 +1467,8 @@ function init() {
       items = items.filter((i) => i.id !== item.id);
       save(); render(); toast("削除しました");
     }
-  });
-  $("groups").addEventListener("change", (ev) => {
+  }
+  function handleItemChange(ev) {
     const box = ev.target.closest('[data-act="toggle"]');
     if (!box) return;
     const item = items.find((i) => i.id === box.dataset.id);
@@ -1241,6 +1476,54 @@ function init() {
     item.done = box.checked;
     save(); render();
     toast(item.done ? "完了にしました" : "未完了に戻しました");
+  }
+  $("groups").addEventListener("click", handleItemClick);
+  $("groups").addEventListener("change", handleItemChange);
+  $("cal-detail").addEventListener("click", handleItemClick);
+  $("cal-detail").addEventListener("change", handleItemChange);
+
+  /* 表示切り替えとカレンダー操作 */
+  $("view-list").addEventListener("click", () => setViewMode("list"));
+  $("view-calendar").addEventListener("click", () => setViewMode("calendar"));
+  function moveMonth(delta) {
+    const d = new Date(calCursor.y, calCursor.m + delta, 1);
+    calCursor = { y: d.getFullYear(), m: d.getMonth() };
+    render();
+  }
+  $("cal-prev").addEventListener("click", () => moveMonth(-1));
+  $("cal-next").addEventListener("click", () => moveMonth(1));
+  $("cal-this").addEventListener("click", () => {
+    const n = new Date();
+    calCursor = { y: n.getFullYear(), m: n.getMonth() };
+    calSelectedKey = dateKey(n);
+    render();
+  });
+  function selectCalDay(key) {
+    calSelectedKey = key;
+    const d = new Date(key + "T00:00:00");
+    calCursor = { y: d.getFullYear(), m: d.getMonth() };
+    render();
+  }
+  $("cal-grid").addEventListener("click", (ev) => {
+    const chip = ev.target.closest("[data-cal-edit]");
+    if (chip) {
+      const item = items.find((i) => i.id === chip.dataset.calEdit);
+      if (item) { focusCalendarDate(item.datetime); openForm(item); }
+      return;
+    }
+    const cell = ev.target.closest("[data-cal-day]");
+    if (cell) selectCalDay(cell.dataset.calDay);
+  });
+  $("cal-grid").addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter" && ev.key !== " ") return;
+    const cell = ev.target.closest ? ev.target.closest("[data-cal-day]") : null;
+    if (cell && ev.target === cell) { ev.preventDefault(); selectCalDay(cell.dataset.calDay); }
+  });
+
+  /* 明示保存 */
+  $("btn-save-now").addEventListener("click", () => {
+    if (save()) toast("保存しました（最終保存 " + fmtTime(lastSavedAt) + "）");
+    else toast("保存できませんでした。バックアップをファイルに保存してください");
   });
 
   $("btn-sample").addEventListener("click", () => {
@@ -1253,13 +1536,17 @@ function init() {
     const payload = JSON.stringify({ app: "shimekiri-kanri", version: 1, items: items }, null, 2);
     const blob = new Blob([payload], { type: "application/json" });
     const a = document.createElement("a");
+    const n = new Date();
+    const p = (x) => String(x).padStart(2, "0");
     a.href = URL.createObjectURL(blob);
-    a.download = "shimekiri-kanri.json";
+    a.download = "shimekiri-kanri-backup-" + n.getFullYear() + p(n.getMonth() + 1) + p(n.getDate()) + ".json";
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    toast("ファイルに保存しました");
+    try { localStorage.setItem(BACKUP_KEY, String(Date.now())); } catch (e) {}
+    renderSaveStatus();
+    toast("バックアップをファイルに保存しました");
   });
   $("btn-import").addEventListener("click", () => $("file-input").click());
   $("file-input").addEventListener("change", (ev) => {
@@ -1273,10 +1560,11 @@ function init() {
       if (!Array.isArray(list)) { toast("読み込めませんでした（形式が違います）"); return; }
       const cleaned = list.map(sanitize).filter(Boolean);
       if (!cleaned.length) { toast("読み込める締め切りがありませんでした"); return; }
-      if (items.length && !confirm("ファイルから読み込むと、現在のリストは置き換わります。よろしいですか？")) return;
+      if (items.length && !confirm("バックアップから復元すると、現在のリストは置き換わります。よろしいですか？")) return;
       items = cleaned;
+      try { localStorage.setItem(BACKUP_KEY, String(Date.now())); } catch (e) {}
       save(); render();
-      toast(cleaned.length + "件を読み込みました");
+      toast(cleaned.length + "件を復元しました");
     }).catch(() => toast("読み込めませんでした"));
   });
 
